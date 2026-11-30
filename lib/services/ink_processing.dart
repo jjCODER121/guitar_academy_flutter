@@ -45,7 +45,8 @@ Uint8List _process(InkRequest r) {
   for (var i = 0; i < 256; i++) {
     sum += i * hist[i];
   }
-  var sumB = 0.0, wB = 0, best = 0.0, thr = 160;
+  var sumB = 0.0, wB = 0, best = 0.0;
+  var inkMean = 40.0, paperMean = 220.0;
   for (var t = 0; t < 256; t++) {
     wB += hist[t];
     if (wB == 0) continue;
@@ -56,12 +57,14 @@ Uint8List _process(InkRequest r) {
     final between = wB * wF * (mB - mF) * (mB - mF);
     if (between > best) {
       best = between;
-      thr = t;
+      inkMean = mB;
+      paperMean = mF;
     }
   }
-  // Мягкий переход: от (thr − 40) — полностью чернила, до thr — прозрачно.
-  final hi = thr.toDouble().clamp(60.0, 235.0);
-  final lo = math.max(0.0, hi - 45);
+  // Граница — посередине между средним цветом чернил и бумаги.
+  // Ниже [lo] — полностью чернила, выше [hi] — прозрачно, между — мягкий край.
+  final hi = ((inkMean + paperMean) / 2).clamp(60.0, 235.0);
+  final lo = math.max(0.0, inkMean + (hi - inkMean) * 0.35);
 
   final (tr, tg, tb) = switch (r.color) {
     InkColor.navy => (0x13, 0x29, 0x4B),
