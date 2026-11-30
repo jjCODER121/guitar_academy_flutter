@@ -23,8 +23,9 @@ jobs:
 
       - name: Create Android platform folder
         run: |
-          flutter create . --org tj.smeta --project-name smeta_master --platforms=android
+          flutter create --no-pub . --org tj.smeta --project-name smeta_master --platforms=android
           sed -i 's/android:label="smeta_master"/android:label="Смета-мастер"/' android/app/src/main/AndroidManifest.xml
+          rm -f test/widget_test.dart
 
       - name: Dependencies and code generation
         run: |
