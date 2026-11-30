@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,9 +44,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   Future<void> _restore() async {
     final s = ref.read(stringsProvider);
-    // Тип «any»: на многих телефонах нет MIME для .smbak.
-    final picked = await FilePicker.platform.pickFiles(type: FileType.any);
-    final path = picked?.files.single.path;
+    // Без фильтра по типу: на многих телефонах нет MIME для .smbak.
+    final picked = await openFile();
+    final path = picked?.path;
     if (path == null || !mounted) return;
     if (!await confirmDialog(context, s, s.restoreWarning, okLabel: s.backupRestore)) return;
     await _run(() async {
