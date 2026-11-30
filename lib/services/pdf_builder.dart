@@ -85,7 +85,7 @@ class PdfBuilder {
         _Unit(
           flow: flow,
           info: const _UnitInfo(_UnitKind.signatures, null),
-          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 22), child: _signatures(d)),
+          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 14), child: _signatures(d)),
         ),
       ],
     ));
@@ -270,7 +270,7 @@ class PdfBuilder {
     if (d.signMode == 'none') return pw.SizedBox();
     final s = d.s;
     const signH = 42.0; // ≈ 15 мм
-    const stampH = 80.0; // ≈ 28 мм
+    const stampH = 68.0; // ≈ 24 мм
     final stamp = d.showStamp && d.stamp != null ? pw.MemoryImage(d.stamp!) : null;
     final areaH = stamp != null ? stampH + 4 : (d.signMode == 'lines' && d.customerSign == null ? 26.0 : signH + 4);
     const label = pw.TextStyle(fontSize: 8.5, color: text);
