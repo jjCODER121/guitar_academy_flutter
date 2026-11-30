@@ -5,6 +5,9 @@ on:
     branches: [smeta-master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,3 +51,23 @@ jobs:
         with:
           name: smeta-master-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk smeta-master.apk
+          gh release delete smeta-master-latest --yes --cleanup-tag || true
+          gh release create smeta-master-latest smeta-master.apk \
+            --target "${GITHUB_SHA}" --title "Смета-мастер (APK)" \
+            --notes "Сборка ${GITHUB_SHA::7}. Установите smeta-master.apk на Android." --prerelease
+
+      - name: Push APK to branch smeta-apk
+        run: |
+          mkdir /tmp/apkrepo && cp smeta-master.apk /tmp/apkrepo/
+          cd /tmp/apkrepo
+          git init -q -b smeta-apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add smeta-master.apk && git commit -qm "APK ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" smeta-apk
