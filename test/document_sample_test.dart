@@ -1,8 +1,12 @@
 import 'dart:io';
 
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show Value;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smeta_master/core/l10n/strings.dart';
 import 'package:smeta_master/data/db/database.dart';
+import 'package:smeta_master/domain/conditions.dart';
 import 'package:smeta_master/domain/enums.dart';
 import 'package:smeta_master/services/document_data.dart';
 import 'package:smeta_master/services/excel_export.dart';
@@ -32,6 +36,11 @@ void main() {
     warrantyMonths: 12,
     defaultAdvancePercent: 50,
     footerText: 'Пример сметы · цены условные · СантехЮнит',
+    conditionsJson: '',
+    signatureFile: null,
+    stampFile: null,
+    signLock: 'none',
+    pinHash: '',
     language: 'ru',
     themeMode: 'system',
     nextEstimateNo: 25,
@@ -52,6 +61,13 @@ void main() {
         docKind: k,
         taxiSeparate: true,
         workTerm: '4–5 рабочих дней',
+        conditionsJson: null,
+        signMode: 'lines',
+        showStamp: false,
+        customerSign: true,
+        customerSignFile: null,
+        signedAt: null,
+        locked: false,
         updatedAt: DateTime(2026, 11, 30),
       );
 
@@ -177,5 +193,76 @@ void main() {
       }
     }
     expect(continuations, greaterThan(0), reason: 'хотя бы в одном варианте комната должна переходить на новую страницу');
+  });
+
+  test('подписи: моя подпись + печать + подпись заказчика; Excel без картинок подписи', () async {
+    final logo = await File('test/fixtures/logo.png').readAsBytes();
+    final sign = await File('test/fixtures/sign.png').readAsBytes();
+    final stamp = await File('test/fixtures/stamp.png').readAsBytes();
+    final e = est(DocKind.full).copyWith(
+      signMode: 'mine',
+      showStamp: true,
+      customerSign: true,
+      signedAt: Value(DateTime(2026, 11, 30, 15, 40)),
+      locked: true,
+    );
+    final d = DocumentData.assemble(
+      profile: profile,
+      estimate: e,
+      rooms: rooms,
+      lines: lines,
+      kind: DocKind.full,
+      logo: logo,
+      s: S.forCode('ru'),
+      masterSign: sign,
+      stamp: stamp,
+      customerSign: sign,
+    );
+    expect(d.showStamp, isTrue);
+    expect(d.masterSign, isNotNull);
+    final r = await PdfBuilder.buildWithReport(d);
+    final out = Directory('build/samples')..createSync(recursive: true);
+    File('${out.path}/signed.pdf').writeAsBytesSync(r.bytes);
+    // Блок подписей целиком на одной странице (он неразрывный) и после итогов.
+    final sig = r.units.firstWhere((u) => u.kind == 'signatures');
+    final tot = r.units.firstWhere((u) => u.kind == 'totals');
+    expect(sig.page, greaterThanOrEqualTo(tot.page));
+
+    // В Excel только логотип — ни подписи, ни печати.
+    final xlsx = ExcelExport.build(d);
+    final names = ZipDecoder().decodeBytes(xlsx).files.map((f) => f.name).where((n) => n.startsWith('xl/media/')).toList();
+    expect(names, hasLength(1));
+  });
+
+  test('«Пустые линии» без подписи мастера; «Без подписей» — блока нет', () async {
+    final sign = await File('test/fixtures/sign.png').readAsBytes();
+    final lines1 = DocumentData.assemble(
+        profile: profile, estimate: est(DocKind.full), rooms: rooms, lines: lines, kind: DocKind.full, logo: null, s: S.forCode('ru'),
+        masterSign: sign);
+    expect(lines1.masterSign, isNull); // режим «Пустые линии» — подпись не вставляется
+    final none = DocumentData.assemble(
+        profile: profile,
+        estimate: est(DocKind.full).copyWith(signMode: 'none', showStamp: true),
+        rooms: rooms,
+        lines: lines,
+        kind: DocKind.full,
+        logo: null,
+        s: S.forCode('ru'));
+    expect(none.showStamp, isFalse);
+    await PdfBuilder.build(none);
+  });
+
+  test('условия: все выключены — блок не печатается, итоги на всю ширину', () async {
+    final off = Conditions.encodeEstimate([for (final t in S.forCode('ru').defaultConditions) CondItem(t, on: false)]);
+    final d = DocumentData.assemble(
+        profile: profile,
+        estimate: est(DocKind.full).copyWith(conditionsJson: Value(off)),
+        rooms: rooms,
+        lines: lines,
+        kind: DocKind.full,
+        logo: null,
+        s: S.forCode('ru'));
+    expect(d.conditions, isEmpty);
+    File('build/samples/no_conditions.pdf').writeAsBytesSync(await PdfBuilder.build(d));
   });
 }

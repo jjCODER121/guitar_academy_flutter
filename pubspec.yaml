@@ -1,7 +1,7 @@
 name: smeta_master
 description: "Смета-мастер — офлайн-сметы для сантехников"
 publish_to: 'none'
-version: 2.0.0+2
+version: 2.1.0+3
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -34,6 +34,11 @@ dependencies:
   share_plus: ^10.1.2
   file_selector: ^1.0.3
   image_picker: ^1.1.2
+
+  # Подпись и печать
+  image: ^4.2.0
+  local_auth: ^2.3.0
+  crypto: ^3.0.3
 
 dev_dependencies:
   flutter_test:

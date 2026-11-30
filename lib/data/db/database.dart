@@ -15,7 +15,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'smeta_master_v2'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -24,6 +24,23 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('CREATE INDEX idx_lines_estimate ON estimate_lines (estimate_id)');
           await customStatement('CREATE INDEX idx_rooms_estimate ON rooms (estimate_id)');
           await Seeder(this).seedAll();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // v2: управляемые условия и подписи.
+            await m.addColumn(profiles, profiles.conditionsJson);
+            await m.addColumn(profiles, profiles.signatureFile);
+            await m.addColumn(profiles, profiles.stampFile);
+            await m.addColumn(profiles, profiles.signLock);
+            await m.addColumn(profiles, profiles.pinHash);
+            await m.addColumn(estimates, estimates.conditionsJson);
+            await m.addColumn(estimates, estimates.signMode);
+            await m.addColumn(estimates, estimates.showStamp);
+            await m.addColumn(estimates, estimates.customerSign);
+            await m.addColumn(estimates, estimates.customerSignFile);
+            await m.addColumn(estimates, estimates.signedAt);
+            await m.addColumn(estimates, estimates.locked);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

@@ -206,12 +206,8 @@ class PdfBuilder {
     final cur = p.currencyShort;
     const st = pw.TextStyle(fontSize: 8.5, color: text);
 
-    final conditions = <String>[
-      s.condPrices(p.priceValidDays),
-      if (d.estimate.workTerm.trim().isNotEmpty) s.condTerm(d.estimate.workTerm.trim()),
-      if (d.full && p.warrantyMonths > 0) s.condWarranty(p.warrantyMonths),
-      s.condCurrency(p.currency),
-    ];
+    // Условия — из шаблона профиля и настроек сметы (с подстановками).
+    final conditions = d.conditions;
 
     pw.Widget row(String l, String v, {bool bold = false}) => pw.Container(
           padding: const pw.EdgeInsets.symmetric(vertical: 3),
@@ -251,6 +247,8 @@ class PdfBuilder {
         ),
     ]);
 
+    // Все условия выключены — блок не печатается, итоги на всю ширину.
+    if (conditions.isEmpty) return right;
     return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       pw.Expanded(
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -265,17 +263,80 @@ class PdfBuilder {
     ]);
   }
 
+  /// Подписи на линиях «Мастер» и «Заказчик». Подпись ~15 мм (42 pt) стоит
+  /// на линии над подписью-подсказкой и не наезжает на текст; печать — справа
+  /// от подписи мастера. Блок целиком на одной странице.
   static pw.Widget _signatures(DocumentData d) {
+    if (d.signMode == 'none') return pw.SizedBox();
     final s = d.s;
-    pw.Widget sign(String who) => pw.Expanded(
-          child: pw.Container(
-            margin: const pw.EdgeInsets.only(right: 40),
-            padding: const pw.EdgeInsets.only(top: 6),
-            decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: grey, width: 0.6))),
-            child: pw.Text('$who: ____________ / ${s.signature}', style: const pw.TextStyle(fontSize: 8.5, color: text)),
+    const signH = 42.0; // ≈ 15 мм
+    const stampH = 80.0; // ≈ 28 мм
+    final stamp = d.showStamp && d.stamp != null ? pw.MemoryImage(d.stamp!) : null;
+    final areaH = stamp != null ? stampH + 4 : (d.signMode == 'lines' && d.customerSign == null ? 26.0 : signH + 4);
+    const label = pw.TextStyle(fontSize: 8.5, color: text);
+    const hint = pw.TextStyle(fontSize: 7, color: grey);
+
+    pw.Widget column(String role, String who, Uint8List? sign, {pw.ImageProvider? stampImg, String? note}) => pw.Expanded(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(right: 24),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+                pw.Padding(padding: const pw.EdgeInsets.only(bottom: 2), child: pw.Text('$role:', style: label)),
+                pw.SizedBox(width: 6),
+                pw.Expanded(
+                  child: pw.Container(
+                    height: areaH,
+                    decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: grey, width: 0.8))),
+                    child: pw.Stack(children: [
+                      if (sign != null)
+                        pw.Positioned(
+                          left: 4,
+                          bottom: 1,
+                          child: pw.Container(
+                            width: 130,
+                            height: signH,
+                            alignment: pw.Alignment.bottomLeft,
+                            child: pw.Image(pw.MemoryImage(sign), fit: pw.BoxFit.contain),
+                          ),
+                        ),
+                      if (stampImg != null)
+                        pw.Positioned(
+                          right: 0,
+                          bottom: 1,
+                          child: pw.Container(
+                            width: stampH,
+                            height: stampH,
+                            child: pw.Image(stampImg, fit: pw.BoxFit.contain),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ]),
+              pw.SizedBox(height: 2),
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 40),
+                child: pw.Text([if (who.trim().isNotEmpty) who.trim(), '(${s.signature})'].join('  '), style: hint),
+              ),
+              if (note != null) pw.Padding(padding: const pw.EdgeInsets.only(left: 40, top: 1), child: pw.Text(note, style: hint)),
+            ]),
           ),
         );
-    return pw.Row(children: [sign(s.master), sign(s.customer)]);
+
+    final p = d.profile;
+    return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      column(s.master, p.masterName.isNotEmpty ? p.masterName : p.company, d.signMode == 'mine' ? d.masterSign : null,
+          stampImg: stamp),
+      if (d.showCustomer)
+        column(
+          s.customer,
+          d.estimate.clientName,
+          d.customerSign,
+          note: d.customerSign != null && d.signedAt != null ? '${s.signedLabel} ${formatDateTime(d.signedAt!)}' : null,
+        )
+      else
+        pw.Expanded(child: pw.SizedBox()),
+    ]);
   }
 }
 

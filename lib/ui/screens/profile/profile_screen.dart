@@ -17,7 +17,8 @@ import '../../../services/file_services.dart';
 import '../../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
-import 'logo_crop_screen.dart';
+import 'crop_screen.dart';
+import 'profile_sections.dart';
 
 /// Профиль и документ: всё, что попадает в шапку и условия сметы.
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -112,7 +113,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (x == null || !mounted) return;
     final bytes = await Navigator.push<Uint8List>(
       context,
-      MaterialPageRoute(builder: (_) => LogoCropScreen(path: x.path, s: s)),
+      MaterialPageRoute(builder: (_) => CropScreen(path: x.path, s: s)),
     );
     if (bytes == null) return;
     final media = ref.read(mediaProvider);
@@ -240,6 +241,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ]),
                 LabeledField(controller: _footer, label: s.footer, lines: 2, onChanged: (_) => _changed()),
               ]),
+              const SizedBox(height: 14),
+              const ConditionsTemplateCard(),
+              const SizedBox(height: 14),
+              const SignatureCard(),
               const SizedBox(height: 14),
               SectionCard(title: s.headerPreview, children: [_headerPreview(s, c, logo)]),
               const SizedBox(height: 14),

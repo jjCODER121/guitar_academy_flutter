@@ -190,11 +190,6 @@ class S {
   String get colSum => _t('colSum');
   String roomTotal(String room) => '${_t('roomTotal')}: ${room.toLowerCase()}';
   String get conditions => _t('conditions');
-  String condPrices(int d) => code == 'tg' ? 'Нархҳо $d рӯз эътибор доранд.' : 'Цены действительны $d ${_plural(d, 'день', 'дня', 'дней')}.';
-  String condTerm(String t) => code == 'tg' ? 'Мӯҳлати корҳо: $t.' : 'Срок работ: $t.';
-  String condWarranty(int m) =>
-      code == 'tg' ? 'Кафолат ба корҳо: $m моҳ.' : 'Гарантия на работы: $m ${_plural(m, 'месяц', 'месяца', 'месяцев')}.';
-  String condCurrency(String c) => code == 'tg' ? 'Ҳамаи маблағҳо бо $c.' : 'Все суммы указаны в $c.';
   String get totalToPay => _t('totalToPay');
   String get totalParts => _t('totalParts');
   String get workNotIncluded => _t('workNotIncluded');
@@ -203,6 +198,52 @@ class S {
   String get signature => _t('signature');
   String get fileWord => _t('fileWord');
   String get continued => _t('continued');
+  String get condTemplate => _t('condTemplate');
+  String get condTemplateHint => _t('condTemplateHint');
+  String get addCondition => _t('addCondition');
+  String get ownCondition => _t('ownCondition');
+  String get condition => _t('condition');
+  String get condTemplateNote => _t('condTemplateNote');
+  String get signatures => _t('signatures');
+  String get signNone => _t('signNone');
+  String get signLines => _t('signLines');
+  String get signMine => _t('signMine');
+  String get stamp => _t('stamp');
+  String get customerSignature => _t('customerSignature');
+  String get mySignature => _t('mySignature');
+  String get myStamp => _t('myStamp');
+  String get draw => _t('draw');
+  String get fromPhoto => _t('fromPhoto');
+  String get clear => _t('clear');
+  String get undo => _t('undo');
+  String get signHere => _t('signHere');
+  String get colorNavy => _t('colorNavy');
+  String get colorBlack => _t('colorBlack');
+  String get colorOriginal => _t('colorOriginal');
+  String get signProtection => _t('signProtection');
+  String get protNone => _t('protNone');
+  String get protDevice => _t('protDevice');
+  String get protPin => _t('protPin');
+  String get setPin => _t('setPin');
+  String get enterPin => _t('enterPin');
+  String get wrongPin => _t('wrongPin');
+  String get authReason => _t('authReason');
+  String get authFailed => _t('authFailed');
+  String get noSignature => _t('noSignature');
+  String get signAtCustomer => _t('signAtCustomer');
+  String get signedLabel => _t('signedLabel');
+  String get lockedBanner => _t('lockedBanner');
+  String get newVersion => _t('newVersion');
+  String get processing => _t('processing');
+  String get cropFrame => _t('cropFrame');
+  String get inkHint => _t('inkHint');
+  String get storedLocally => _t('storedLocally');
+  String get customerSigns => _t('customerSigns');
+  String get customerSignedNow => _t('customerSignedNow');
+  List<String> get defaultConditions => code == 'tg'
+      ? const ['Нархҳо {срок_цен} рӯз эътибор доранд', 'Кафолат ба корҳо: {гарантия} моҳ', 'Ҳамаи маблағҳо бо сомонӣ нишон дода шудаанд']
+      : const ['Цены действительны {срок_цен} дней', 'Гарантия на работы: {гарантия} месяцев', 'Все суммы указаны в сомони'];
+
   String get extrasSection => _t('extrasSection');
 
   static String _plural(int n, String one, String few, String many) {
@@ -382,6 +423,48 @@ const _ru = <String, String>{
   'fileWord': 'Смета',
   'continued': 'продолжение',
   'extrasSection': 'Дополнительные расходы',
+  'condTemplate': 'ШАБЛОН УСЛОВИЙ',
+  'condTemplateHint': 'Подстановки: {срок_цен}, {гарантия}, {аванс}, {срок_работ}. Пункты можно перетаскивать.',
+  'addCondition': '+ Пункт',
+  'ownCondition': '+ Своё условие (только для этой сметы)',
+  'condition': 'Условие',
+  'condTemplateNote': 'Пункты из шаблона профиля. Выключение действует только на эту смету.',
+  'signatures': 'Подписи',
+  'signNone': 'Без подписей',
+  'signLines': 'Пустые линии',
+  'signMine': 'С моей подписью',
+  'stamp': 'Печать',
+  'customerSignature': 'Подпись заказчика',
+  'mySignature': 'МОЯ ПОДПИСЬ',
+  'myStamp': 'ПЕЧАТЬ',
+  'draw': 'Нарисовать',
+  'fromPhoto': 'Фото / галерея',
+  'clear': 'Очистить',
+  'undo': 'Шаг назад',
+  'signHere': 'Распишитесь пальцем в рамке',
+  'colorNavy': 'Тёмно-синий',
+  'colorBlack': 'Чёрный',
+  'colorOriginal': 'Как на фото',
+  'signProtection': 'ЗАЩИТА ПОДПИСИ',
+  'protNone': 'Без защиты',
+  'protDevice': 'Отпечаток / PIN телефона',
+  'protPin': 'PIN приложения',
+  'setPin': 'Задайте PIN (4–6 цифр)',
+  'enterPin': 'Введите PIN',
+  'wrongPin': 'Неверный PIN',
+  'authReason': 'Подтвердите вставку вашей подписи в смету',
+  'authFailed': 'Подтверждение не пройдено',
+  'noSignature': 'Сначала добавьте подпись в профиле',
+  'signAtCustomer': 'Подписать у заказчика',
+  'signedLabel': 'Подписано',
+  'lockedBanner': 'Смета подписана заказчиком. Изменения — только в новой версии.',
+  'newVersion': 'Новая версия',
+  'processing': 'Обработка…',
+  'cropFrame': 'Подрежьте рамкой: двигайте и масштабируйте двумя пальцами',
+  'inkHint': 'Фон убран, подпись перекрашена. Выберите цвет:',
+  'storedLocally': 'Подпись и печать хранятся только в приложении',
+  'customerSigns': 'Заказчик расписывается',
+  'customerSignedNow': 'Подписано заказчиком — смета согласована',
 };
 
 const _tg = <String, String>{
@@ -551,4 +634,46 @@ const _tg = <String, String>{
   'fileWord': 'Смета',
   'continued': 'идома',
   'extrasSection': 'Хароҷоти иловагӣ',
+  'condTemplate': 'ҚОЛАБИ ШАРТҲО',
+  'condTemplateHint': 'Ивазкунӣ: {срок_цен}, {гарантия}, {аванс}, {срок_работ}. Бандҳоро кашида ҷой иваз кунед.',
+  'addCondition': '+ Банд',
+  'ownCondition': '+ Шарти худ (танҳо барои ин смета)',
+  'condition': 'Шарт',
+  'condTemplateNote': 'Бандҳо аз қолаби профил. Хомӯшкунӣ танҳо барои ин смета.',
+  'signatures': 'Имзоҳо',
+  'signNone': 'Бе имзо',
+  'signLines': 'Хатҳои холӣ',
+  'signMine': 'Бо имзои ман',
+  'stamp': 'Мӯҳр',
+  'customerSignature': 'Имзои фармоишгар',
+  'mySignature': 'ИМЗОИ МАН',
+  'myStamp': 'МӮҲР',
+  'draw': 'Кашидан',
+  'fromPhoto': 'Акс / галерея',
+  'clear': 'Тоза кардан',
+  'undo': 'Як қадам ақиб',
+  'signHere': 'Дар чорчӯба бо ангушт имзо гузоред',
+  'colorNavy': 'Кабуди торик',
+  'colorBlack': 'Сиёҳ',
+  'colorOriginal': 'Мисли акс',
+  'signProtection': 'ҲИФЗИ ИМЗО',
+  'protNone': 'Бе ҳифз',
+  'protDevice': 'Изи ангушт / PIN-и телефон',
+  'protPin': 'PIN-и барнома',
+  'setPin': 'PIN гузоред (4–6 рақам)',
+  'enterPin': 'PIN-ро ворид кунед',
+  'wrongPin': 'PIN нодуруст',
+  'authReason': 'Гузоштани имзои худро тасдиқ кунед',
+  'authFailed': 'Тасдиқ нашуд',
+  'noSignature': 'Аввал имзоро дар профил илова кунед',
+  'signAtCustomer': 'Имзои фармоишгар',
+  'signedLabel': 'Имзо шуд',
+  'lockedBanner': 'Смета аз ҷониби фармоишгар имзо шуд. Тағйирот — танҳо дар версияи нав.',
+  'newVersion': 'Версияи нав',
+  'processing': 'Коркард…',
+  'cropFrame': 'Бо чорчӯба буред: бо ду ангушт ҳаракат ва калон кунед',
+  'inkHint': 'Замина тоза шуд. Рангро интихоб кунед:',
+  'storedLocally': 'Имзо ва мӯҳр танҳо дар барнома нигоҳ дошта мешаванд',
+  'customerSigns': 'Фармоишгар имзо мегузорад',
+  'customerSignedNow': 'Фармоишгар имзо гузошт — смета мувофиқа шуд',
 };

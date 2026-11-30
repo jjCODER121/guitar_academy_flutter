@@ -7,18 +7,22 @@ import 'package:flutter/rendering.dart';
 
 import '../../../core/l10n/strings.dart';
 
-/// Обрезка логотипа: двигать и масштабировать двумя пальцами в квадратной рамке.
+/// Подрезка рамкой: двигать и масштабировать двумя пальцами.
+/// [aspect] — ширина/высота рамки (1 — логотип и печать, 3 — подпись).
 /// Результат — PNG с прозрачностью. «Без обрезки» — оставить как есть.
-class LogoCropScreen extends StatefulWidget {
+class CropScreen extends StatefulWidget {
   final String path;
   final S s;
-  const LogoCropScreen({super.key, required this.path, required this.s});
+  final String? title;
+  final double aspect;
+  final String? hint;
+  const CropScreen({super.key, required this.path, required this.s, this.title, this.aspect = 1, this.hint});
 
   @override
-  State<LogoCropScreen> createState() => _LogoCropScreenState();
+  State<CropScreen> createState() => _CropScreenState();
 }
 
-class _LogoCropScreenState extends State<LogoCropScreen> {
+class _CropScreenState extends State<CropScreen> {
   final _boundary = GlobalKey();
   bool _busy = false;
 
@@ -26,7 +30,7 @@ class _LogoCropScreenState extends State<LogoCropScreen> {
     setState(() => _busy = true);
     final ro = _boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final side = ro.size.width;
-    final image = await ro.toImage(pixelRatio: 800 / side);
+    final image = await ro.toImage(pixelRatio: 1200 / side);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     if (mounted) Navigator.pop(context, data!.buffer.asUint8List());
   }
@@ -40,15 +44,16 @@ class _LogoCropScreenState extends State<LogoCropScreen> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final side = MediaQuery.of(context).size.width - 48;
+    final frameH = side / widget.aspect;
     return Scaffold(
       backgroundColor: const Color(0xFF1C2430),
-      appBar: AppBar(title: Text(s.logo)),
+      appBar: AppBar(title: Text(widget.title ?? s.logo)),
       body: Column(children: [
         const SizedBox(height: 24),
         Center(
           child: Container(
             width: side,
-            height: side,
+            height: frameH,
             decoration: BoxDecoration(border: Border.all(color: Colors.white, width: 2)),
             child: RepaintBoundary(
               key: _boundary,
@@ -59,7 +64,7 @@ class _LogoCropScreenState extends State<LogoCropScreen> {
                   boundaryMargin: const EdgeInsets.all(400),
                   child: SizedBox(
                     width: side,
-                    height: side,
+                    height: frameH,
                     child: Image.file(File(widget.path), fit: BoxFit.contain),
                   ),
                 ),
@@ -69,7 +74,7 @@ class _LogoCropScreenState extends State<LogoCropScreen> {
         ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(s.cropHint, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+          child: Text(widget.hint ?? s.cropHint, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         ),
         const Spacer(),
         SafeArea(

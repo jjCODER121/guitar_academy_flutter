@@ -202,6 +202,10 @@ class EstimatesRepo {
               date: Value(DateTime.now()),
               status: const Value(EstimateStatus.draft),
               updatedAt: Value(DateTime.now()),
+              // Новая версия — без подписи заказчика и не заблокирована.
+              customerSignFile: const Value(null),
+              signedAt: const Value(null),
+              locked: const Value(false),
             ));
         final map = <int, int>{};
         for (final r in await getRooms(id)) {
@@ -218,6 +222,18 @@ class EstimatesRepo {
         }
         return newId;
       });
+
+  /// Заказчик расписался: подпись в смету, статус «Согласована», смета блокируется.
+  Future<void> signByCustomer(int id, String signFile) => update(
+        id,
+        EstimatesCompanion(
+          customerSignFile: Value(signFile),
+          signedAt: Value(DateTime.now()),
+          customerSign: const Value(true),
+          status: const Value(EstimateStatus.approved),
+          locked: const Value(true),
+        ),
+      );
 
   // ---- комнаты
   Future<int> addRoom(int estimateId, String name) async {

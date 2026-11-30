@@ -12,6 +12,7 @@ import '../../../state/documents.dart';
 import '../../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
+import 'totals_sections.dart';
 
 /// Итоги и вид документа: «Детали + услуги» или «Только детали»,
 /// скидка, аванс 30/50/0 %, такси, мини-превью настоящего документа.
@@ -31,7 +32,10 @@ class TotalsScreen extends ConsumerWidget {
     final repo = ref.read(estimatesRepo);
     final full = e.docKind == DocKind.full;
 
-    Future<void> set(EstimatesCompanion d) => repo.update(estimateId, d);
+    // Подписанная заказчиком смета не меняется.
+    Future<void> set(EstimatesCompanion d) async {
+      if (!e.locked) await repo.update(estimateId, d);
+    }
 
     Widget row(String l, String v, {bool strong = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -75,7 +79,7 @@ class TotalsScreen extends ConsumerWidget {
               Expanded(child: Text(s.discount, style: TextStyle(color: c.muted))),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                onPressed: () async {
+                onPressed: e.locked ? null : () async {
                   final v = await numberPrompt(context, s,
                       title: s.discount, initial: Money.toInput(e.discount), parse: Money.parse, suffix: cur);
                   if (v != null) await set(EstimatesCompanion(discount: Value(v)));
@@ -125,6 +129,10 @@ class TotalsScreen extends ConsumerWidget {
             onChanged: (v) => set(EstimatesCompanion(taxiSeparate: Value(v))),
           ),
         ]),
+        const SizedBox(height: 12),
+        EstimateConditionsCard(estimate: e),
+        const SizedBox(height: 12),
+        EstimateSignaturesCard(estimate: e),
       ]),
       bottomNavigationBar: BottomPanel(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -168,22 +168,22 @@ class ExcelExport {
       sh.set(labelCol, row++, XCell.text(s.workNotIncluded, style: XStyle.muted));
     }
 
-    // ---------- условия (слева от итогов)
+    // ---------- условия (слева от итогов) — те же пункты, что в PDF
     var cr = condStart;
-    sh.set(cName, cr++, XCell.text(s.conditions, style: XStyle.bold));
-    for (final c in [
-      s.condPrices(p.priceValidDays),
-      if (e.workTerm.trim().isNotEmpty) s.condTerm(e.workTerm.trim()),
-      if (full && p.warrantyMonths > 0) s.condWarranty(p.warrantyMonths),
-      s.condCurrency(p.currency),
-    ]) {
-      sh.set(cName, cr++, XCell.text(c));
+    if (d.conditions.isNotEmpty) {
+      sh.set(cName, cr++, XCell.text(s.conditions, style: XStyle.bold));
+      for (final c in d.conditions) {
+        sh.set(cName, cr++, XCell.text(c));
+      }
     }
     row = (row > cr ? row : cr) + 2;
 
-    // ---------- подписи
-    sh.set(cName, row, XCell.text('${s.master}: ____________ / ${s.signature}'));
-    sh.set(cPart, row++, XCell.text('${s.customer}: ____________ / ${s.signature}'));
+    // ---------- подписи: только линии, картинки подписи и печати в Excel не вставляются
+    if (d.signMode != 'none') {
+      sh.set(cName, row, XCell.text('${s.master}: ____________ / ${s.signature}'));
+      if (d.showCustomer) sh.set(cPart, row, XCell.text('${s.customer}: ____________ / ${s.signature}'));
+      row++;
+    }
     if (p.footerText.trim().isNotEmpty) {
       row++;
       sh.set(cName, row, XCell.text(p.footerText, style: XStyle.muted));

@@ -25,6 +25,17 @@ class Profiles extends Table {
   IntColumn get defaultAdvancePercent => integer().withDefault(const Constant(50))();
   TextColumn get footerText => text().withDefault(const Constant(''))();
 
+  /// Шаблон условий: JSON-список строк. Пусто — условия по умолчанию.
+  TextColumn get conditionsJson => text().withDefault(const Constant(''))();
+
+  /// Подпись и печать мастера — PNG с прозрачностью в папке media/.
+  TextColumn get signatureFile => text().nullable()();
+  TextColumn get stampFile => text().nullable()();
+
+  /// Защита вставки подписи: none | device (отпечаток или PIN телефона) | pin (PIN приложения).
+  TextColumn get signLock => text().withDefault(const Constant('none'))();
+  TextColumn get pinHash => text().withDefault(const Constant(''))();
+
   TextColumn get language => text().withDefault(const Constant('ru'))(); // ru | tg
   TextColumn get themeMode => text().withDefault(const Constant('system'))(); // system | light | dark
   IntColumn get nextEstimateNo => integer().withDefault(const Constant(1))();
@@ -92,6 +103,19 @@ class Estimates extends Table {
   TextColumn get docKind => textEnum<DocKind>().withDefault(const Constant('full'))();
   BoolColumn get taxiSeparate => boolean().withDefault(const Constant(true))();
   TextColumn get workTerm => text().withDefault(const Constant(''))();
+
+  /// Условия этой сметы: JSON [{t, on, own}]. null — берутся из шаблона профиля.
+  TextColumn get conditionsJson => text().nullable()();
+
+  /// Подписи: none | lines | mine.
+  TextColumn get signMode => text().withDefault(const Constant('lines'))();
+  BoolColumn get showStamp => boolean().withDefault(const Constant(false))();
+  BoolColumn get customerSign => boolean().withDefault(const Constant(true))();
+  TextColumn get customerSignFile => text().nullable()();
+  DateTimeColumn get signedAt => dateTime().nullable()();
+
+  /// Подписана заказчиком — изменения только через новую версию.
+  BoolColumn get locked => boolean().withDefault(const Constant(false))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 

@@ -5,6 +5,7 @@ import '../core/utils/money.dart';
 import '../data/db/database.dart';
 import '../data/repositories/repos.dart';
 import '../domain/calc.dart';
+import '../domain/conditions.dart';
 import '../domain/enums.dart';
 import 'media_store.dart';
 
@@ -33,7 +34,27 @@ class DocumentData {
   final String? logoExt;
   final S s;
 
+  /// Включённые условия с подставленными значениями (пусто — блок не печатается).
+  final List<String> conditions;
+
+  /// Подписи: none | lines | mine.
+  final String signMode;
+  final bool showStamp;
+  final bool showCustomer;
+  final Uint8List? masterSign;
+  final Uint8List? stamp;
+  final Uint8List? customerSign;
+  final DateTime? signedAt;
+
   DocumentData({
+    this.conditions = const [],
+    this.signMode = 'lines',
+    this.showStamp = false,
+    this.showCustomer = true,
+    this.masterSign,
+    this.stamp,
+    this.customerSign,
+    this.signedAt,
     required this.profile,
     required this.estimate,
     required this.kind,
@@ -58,15 +79,18 @@ class DocumentData {
     final e = (await repo.get(estimateId))!;
     final rooms = await repo.getRooms(estimateId);
     final lines = await repo.getLines(estimateId);
-    final logoFile = await media.file(profile.logoFile);
+    Future<Uint8List?> read(String? name) async => (await media.file(name))?.readAsBytes();
     return assemble(
       profile: profile,
       estimate: e,
       rooms: rooms,
       lines: lines,
       kind: kind,
-      logo: logoFile == null ? null : await logoFile.readAsBytes(),
+      logo: await read(profile.logoFile),
       s: s,
+      masterSign: e.signMode == 'mine' ? await read(profile.signatureFile) : null,
+      stamp: e.signMode != 'none' && e.showStamp ? await read(profile.stampFile) : null,
+      customerSign: e.customerSign ? await read(e.customerSignFile) : null,
     );
   }
 
@@ -79,6 +103,9 @@ class DocumentData {
     required DocKind kind,
     required Uint8List? logo,
     required S s,
+    Uint8List? masterSign,
+    Uint8List? stamp,
+    Uint8List? customerSign,
   }) {
     final opt = optionsOf(estimate, kind: kind);
     var no = 0;
@@ -102,6 +129,22 @@ class DocumentData {
       logo: logo,
       logoExt: logo == null ? null : (logo.length > 2 && logo[0] == 0x89 ? 'png' : 'jpg'),
       s: s,
+      conditions: Conditions.printable(
+        Conditions.forEstimate(estimate.conditionsJson, Conditions.parseTemplate(profile.conditionsJson, s.defaultConditions)),
+        CondValues(
+          priceDays: profile.priceValidDays,
+          warrantyMonths: profile.warrantyMonths,
+          advancePercent: estimate.advancePercent,
+          workTerm: estimate.workTerm,
+        ),
+      ),
+      signMode: estimate.signMode,
+      showStamp: estimate.signMode != 'none' && estimate.showStamp && stamp != null,
+      showCustomer: estimate.customerSign,
+      masterSign: estimate.signMode == 'mine' ? masterSign : null,
+      stamp: stamp,
+      customerSign: estimate.customerSign ? customerSign : null,
+      signedAt: estimate.signedAt,
     );
   }
 

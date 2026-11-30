@@ -13,6 +13,7 @@ import '../../../services/excel_export.dart';
 import '../../../services/file_services.dart';
 import '../../../state/documents.dart';
 import '../../../state/providers.dart';
+import '../profile/signature_screens.dart';
 
 /// Просмотр документа: тёмный фон, страница A4 во всю ширину,
 /// увеличение двумя пальцами, листание страниц. Внизу — «Скачать» и «Отправить».
@@ -33,6 +34,8 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
   DocKey get _key => (id: widget.estimateId, kind: _kind);
 
   Future<void> _setKind(DocKind k) async {
+    final e = await ref.read(estimatesRepo).get(widget.estimateId);
+    if (e == null || e.locked) return; // подписанный документ не перестраивается
     setState(() {
       _kind = k;
       _page = 0;
@@ -88,6 +91,25 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
         }
       });
 
+  /// Заказчик расписывается пальцем: подпись попадает в PDF,
+  /// статус — «Согласована», смета блокируется.
+  Future<void> _signByCustomer() async {
+    final s = ref.read(stringsProvider);
+    final png = await Navigator.push<Uint8List>(
+      context,
+      MaterialPageRoute(builder: (_) => SignatureCaptureScreen(s: s, title: s.customerSigns, allowColor: false)),
+    );
+    if (png == null) return;
+    final name = await ref.read(mediaProvider).writeBytes(png, prefix: 'client_${widget.estimateId}', ext: '.png');
+    final repo = ref.read(estimatesRepo);
+    final e = await repo.get(widget.estimateId);
+    if (e != null && e.signMode == 'none') {
+      await repo.update(widget.estimateId, const EstimatesCompanion(signMode: Value('lines')));
+    }
+    await repo.signByCustomer(widget.estimateId, name);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.customerSignedNow)));
+  }
+
   void _backToEstimate() {
     final r = GoRouter.of(context);
     for (var i = 0; i < 2 && r.canPop(); i++) {
@@ -136,7 +158,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => _setKind(k),
+                        onTap: (e?.locked ?? false) ? null : () => _setKind(k),
                         child: SizedBox(
                           height: 40,
                           child: Center(
@@ -202,6 +224,26 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (e != null && e.locked && e.signedAt != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    const Icon(Icons.verified_outlined, color: Color(0xFF8FD3AE), size: 18),
+                    const SizedBox(width: 6),
+                    Text('${s.signedLabel} ${formatDateTime(e.signedAt!)}',
+                        style: const TextStyle(color: Color(0xFF8FD3AE), fontSize: 13, fontWeight: FontWeight.w600)),
+                  ]),
+                )
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Colors.white, padding: EdgeInsets.zero),
+                    onPressed: _busy ? null : _signByCustomer,
+                    icon: const Icon(Icons.draw_outlined),
+                    label: Text(s.signAtCustomer, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
               Row(children: [
                 Expanded(child: Text(s.allRight, style: TextStyle(color: c.onNavyMuted, fontSize: 13))),
                 Text('${Money.format(total)} $cur', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),

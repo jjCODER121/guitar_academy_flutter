@@ -48,6 +48,8 @@ class EstimateScreen extends ConsumerWidget {
         ? extraLines
         : (room == null ? const <EstimateLine>[] : lines.where((l) => l.roomId == room.id && l.kind != ItemKind.extra).toList());
     final addRoomId = room?.id ?? rooms.firstOrNull?.id;
+    // Подписанная заказчиком смета только для просмотра; правка — новая версия.
+    final locked = e.locked;
     final sub = [e.clientName, e.address, formatDate(e.date)].where((x) => x.trim().isNotEmpty).join(' · ');
 
     return Scaffold(
@@ -65,7 +67,7 @@ class EstimateScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: InkWell(
-                  onTap: () => showHeaderSheet(context, id),
+                  onTap: locked ? null : () => showHeaderSheet(context, id),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -76,11 +78,12 @@ class EstimateScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: s.headerEdit,
-                icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                onPressed: () => showHeaderSheet(context, id),
-              ),
+              if (!locked)
+                IconButton(
+                  tooltip: s.headerEdit,
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                  onPressed: () => showHeaderSheet(context, id),
+                ),
             ]),
             SizedBox(
               height: 48,
@@ -90,18 +93,37 @@ class EstimateScreen extends ConsumerWidget {
                     label: '${r.name} · ${lines.where((l) => l.roomId == r.id && l.kind != ItemKind.extra).length}',
                     selected: !extrasTab && r.id == room?.id,
                     onTap: () => ref.read(selectedRoomProvider(id).notifier).state = r.id,
-                    onLongPress: () => _roomMenu(context, ref, s, r),
+                    onLongPress: locked ? null : () => _roomMenu(context, ref, s, r),
                   ),
                 _RoomTab(
                   label: '${s.extras} · ${extraLines.length}',
                   selected: extrasTab,
                   onTap: () => ref.read(selectedRoomProvider(id).notifier).state = extrasTab ? null : extrasTabId,
                 ),
-                _RoomTab(label: s.addRoom, selected: false, onTap: () => _addRoom(context, ref, s, rooms)),
+                if (!locked) _RoomTab(label: s.addRoom, selected: false, onTap: () => _addRoom(context, ref, s, rooms)),
               ]),
             ),
           ]),
         ),
+        if (locked)
+          Container(
+            width: double.infinity,
+            color: c.warnBg,
+            padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+            child: Row(children: [
+              Icon(Icons.lock_outline, color: c.serviceText),
+              const SizedBox(width: 10),
+              Expanded(child: Text(s.lockedBanner, style: TextStyle(fontSize: 13, color: c.text))),
+              TextButton(
+                onPressed: () async {
+                  final n = await ref.read(profileRepo).takeNextNumber();
+                  final nid = await ref.read(estimatesRepo).duplicate(id, n);
+                  if (context.mounted) context.pushReplacement('/estimate/$nid');
+                },
+                child: Text(s.newVersion),
+              ),
+            ]),
+          ),
         // ---------- строки
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
@@ -117,10 +139,10 @@ class EstimateScreen extends ConsumerWidget {
                 child: Text(s.emptyRoom, textAlign: TextAlign.center, style: TextStyle(color: c.muted)),
               ),
             for (final l in roomLines) ...[
-              _LineCard(line: l, s: s, estimate: e),
+              _LineCard(line: l, s: s, estimate: e, locked: locked),
               const SizedBox(height: 10),
             ],
-            if (addRoomId != null)
+            if (addRoomId != null && !locked)
               _AddButton(
                 label: s.addLine,
                 onTap: () => context.push('/estimate/$id/add?room=$addRoomId${extrasTab ? '&extras=1' : ''}'),
@@ -293,7 +315,8 @@ class _LineCard extends ConsumerWidget {
   final EstimateLine line;
   final S s;
   final Estimate estimate;
-  const _LineCard({required this.line, required this.s, required this.estimate});
+  final bool locked;
+  const _LineCard({required this.line, required this.s, required this.estimate, this.locked = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -305,7 +328,7 @@ class _LineCard extends ConsumerWidget {
 
     return Dismissible(
       key: ValueKey('line-${line.id}'),
-      direction: DismissDirection.endToStart,
+      direction: locked ? DismissDirection.none : DismissDirection.endToStart,
       background: Container(
         decoration: BoxDecoration(color: Theme.of(context).colorScheme.error, borderRadius: BorderRadius.circular(14)),
         alignment: Alignment.centerRight,
@@ -336,7 +359,7 @@ class _LineCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => showLineSheet(context, line),
+            onTap: locked ? null : () => showLineSheet(context, line),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
