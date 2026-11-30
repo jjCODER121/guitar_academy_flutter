@@ -159,6 +159,8 @@ ${img == null ? '' : '<Override PartName="/xl/drawings/drawing1.xml" ContentType
     final b = StringBuffer('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">');
+    // Печать: вписать все столбцы в ширину листа A4.
+    b.write('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
     b.write('<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>');
     b.write('<sheetFormatPr defaultRowHeight="15"/>');
     if (s.colWidths.isNotEmpty || s.hiddenCols.isNotEmpty) {

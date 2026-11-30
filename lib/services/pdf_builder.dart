@@ -38,7 +38,7 @@ class PdfBuilder {
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       theme: theme,
-      margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 28),
+      margin: const pw.EdgeInsets.fromLTRB(36, 26, 36, 24),
       footer: (ctx) => pw.Column(children: [
         if (d.profile.footerText.trim().isNotEmpty && ctx.pageNumber == ctx.pagesCount)
           pw.Text(d.profile.footerText, style: const pw.TextStyle(fontSize: 7.5, color: grey), textAlign: pw.TextAlign.center),
@@ -50,13 +50,13 @@ class PdfBuilder {
       ]),
       build: (ctx) => [
         _header(d, logo, extra),
-        pw.SizedBox(height: 12),
+        pw.SizedBox(height: 10),
         _customer(d),
-        pw.SizedBox(height: 12),
+        pw.SizedBox(height: 10),
         _table(d, semi),
-        pw.SizedBox(height: 14),
+        pw.SizedBox(height: 12),
         _bottom(d, extra),
-        pw.SizedBox(height: 30),
+        pw.SizedBox(height: 22),
         _signatures(d),
       ],
     ));
@@ -72,14 +72,14 @@ class PdfBuilder {
       if (p.messenger.isNotEmpty) 'Telegram: ${p.messenger}',
     ].join(' · ');
     return pw.Container(
-      padding: const pw.EdgeInsets.only(bottom: 12),
+      padding: const pw.EdgeInsets.only(bottom: 10),
       decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: navy, width: 2.5))),
       child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
         if (logo != null)
           // 38 мм ≈ 108 pt по ширине; пропорции и прозрачность сохраняются.
           pw.Container(
-            width: 108,
-            constraints: const pw.BoxConstraints(maxHeight: 108),
+            width: 104,
+            constraints: const pw.BoxConstraints(maxHeight: 92),
             margin: const pw.EdgeInsets.only(right: 16),
             child: pw.Image(logo, fit: pw.BoxFit.contain),
           ),
@@ -140,7 +140,7 @@ class PdfBuilder {
 
     pw.Widget c(String t, {pw.TextStyle? st, pw.Alignment a = pw.Alignment.centerLeft}) => pw.Container(
           alignment: a,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
           child: pw.Text(t, style: st ?? cell),
         );
     const r = pw.Alignment.centerRight;
@@ -181,7 +181,7 @@ class PdfBuilder {
           children: [
             c('${l.no}'),
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                 pw.Text(ln.name, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: text)),
                 if (ln.description.isNotEmpty) pw.Text(ln.description, style: const pw.TextStyle(fontSize: 7, color: grey)),
@@ -245,7 +245,7 @@ class PdfBuilder {
     ];
 
     pw.Widget row(String l, String v, {bool bold = false}) => pw.Container(
-          padding: const pw.EdgeInsets.symmetric(vertical: 4),
+          padding: const pw.EdgeInsets.symmetric(vertical: 3),
           decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: line, width: 0.6))),
           child: pw.Row(children: [
             pw.Expanded(child: pw.Text(l, style: st)),
