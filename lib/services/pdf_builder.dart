@@ -85,7 +85,7 @@ class PdfBuilder {
         _Unit(
           flow: flow,
           info: const _UnitInfo(_UnitKind.signatures, null),
-          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 26), child: _signatures(d)),
+          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 16), child: _signatures(d)),
         ),
       ],
     ));
@@ -318,9 +318,14 @@ class PdfBuilder {
               pw.SizedBox(height: 2),
               pw.Padding(
                 padding: const pw.EdgeInsets.only(left: 40),
-                child: pw.Text([if (who.trim().isNotEmpty) who.trim(), '(${s.signature})'].join('  '), style: hint),
+                child: pw.Text(
+                  [
+                    [if (who.trim().isNotEmpty) who.trim(), '(${s.signature})'].join('  '),
+                    if (note != null) note,
+                  ].join('  ·  '),
+                  style: hint,
+                ),
               ),
-              if (note != null) pw.Padding(padding: const pw.EdgeInsets.only(left: 40, top: 1), child: pw.Text(note, style: hint)),
             ]),
           ),
         );
