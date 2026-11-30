@@ -173,6 +173,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
                       padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                       child: DecoratedBox(
                         decoration: const BoxDecoration(
+                          color: Colors.white, // страница всегда белая
                           boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
                         ),
                         child: Image.memory(list[i], fit: BoxFit.contain, gaplessPlayback: true),

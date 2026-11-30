@@ -36,9 +36,13 @@ class PdfBuilder {
     final logo = d.logo == null ? null : pw.MemoryImage(d.logo!);
 
     doc.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      theme: theme,
-      margin: const pw.EdgeInsets.fromLTRB(36, 26, 36, 24),
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        theme: theme,
+        margin: const pw.EdgeInsets.fromLTRB(36, 26, 36, 24),
+        // Непрозрачный белый фон: иначе в просмотре и тёмной теме страница «темнеет».
+        buildBackground: (ctx) => pw.FullPage(ignoreMargins: true, child: pw.Container(color: PdfColors.white)),
+      ),
       footer: (ctx) => pw.Column(children: [
         if (d.profile.footerText.trim().isNotEmpty && ctx.pageNumber == ctx.pagesCount)
           pw.Text(d.profile.footerText, style: const pw.TextStyle(fontSize: 7.5, color: grey), textAlign: pw.TextAlign.center),
