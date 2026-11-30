@@ -1,71 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'ui/screens/backup/backup_screen.dart';
+import 'domain/enums.dart';
+import 'ui/screens/add/add_line_screen.dart';
+import 'ui/screens/catalog/catalog_item_screen.dart';
 import 'ui/screens/catalog/catalog_screen.dart';
-import 'ui/screens/catalog/part_edit_screen.dart';
-import 'ui/screens/estimates/estimate_editor_screen.dart';
-import 'ui/screens/estimates/estimates_list_screen.dart';
+import 'ui/screens/clients/client_screen.dart';
+import 'ui/screens/clients/clients_screen.dart';
+import 'ui/screens/estimates/estimate_screen.dart';
+import 'ui/screens/estimates/estimates_screen.dart';
 import 'ui/screens/home_shell.dart';
-import 'ui/screens/more/more_screen.dart';
+import 'ui/screens/preview/preview_screen.dart';
 import 'ui/screens/profile/profile_screen.dart';
-import 'ui/screens/works/work_edit_screen.dart';
-import 'ui/screens/works/works_screen.dart';
+import 'ui/screens/totals/totals_screen.dart';
 
-/// Маршруты:
-///   /estimates            список смет            (вкладка 1)
-///   /catalog              каталог деталей        (вкладка 2)
-///   /works                прайс работ            (вкладка 3)
-///   /more                 профиль, резерв, тема  (вкладка 4)
-///   /estimate/:id         редактор сметы (во весь экран, без нижнего меню)
-///   /part/:id | /part/new карточка детали
-///   /work/:id | /work/new карточка работы
-///   /profile, /backup
-final rootNavigatorKey = GlobalKey<NavigatorState>();
+/// /estimates /catalog /clients /profile — вкладки нижнего меню;
+/// /estimate/:id → /add, /totals, /preview — во весь экран.
+final rootKey = GlobalKey<NavigatorState>();
+
+int _id(GoRouterState s) => int.parse(s.pathParameters['id']!);
 
 final appRouter = GoRouter(
-  navigatorKey: rootNavigatorKey,
+  navigatorKey: rootKey,
   initialLocation: '/estimates',
   routes: [
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => HomeShell(shell: shell),
+      builder: (c, s, shell) => HomeShell(shell: shell),
       branches: [
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/estimates', builder: (c, s) => const EstimatesListScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/catalog', builder: (c, s) => const CatalogScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/works', builder: (c, s) => const WorksScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/more', builder: (c, s) => const MoreScreen()),
-        ]),
+        StatefulShellBranch(routes: [GoRoute(path: '/estimates', builder: (c, s) => const EstimatesScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/catalog', builder: (c, s) => const CatalogScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/clients', builder: (c, s) => const ClientsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
       ],
     ),
     GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
+      parentNavigatorKey: rootKey,
       path: '/estimate/:id',
-      builder: (c, s) => EstimateEditorScreen(estimateId: int.parse(s.pathParameters['id']!)),
+      builder: (c, s) => EstimateScreen(estimateId: _id(s)),
+      routes: [
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: 'add',
+          builder: (c, s) => AddLineScreen(
+            estimateId: _id(s),
+            roomId: int.parse(s.uri.queryParameters['room']!),
+          ),
+        ),
+        GoRoute(parentNavigatorKey: rootKey, path: 'totals', builder: (c, s) => TotalsScreen(estimateId: _id(s))),
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: 'preview',
+          builder: (c, s) => PreviewScreen(
+            estimateId: _id(s),
+            initialKind: s.uri.queryParameters['kind'] == 'parts' ? DocKind.partsOnly : DocKind.full,
+          ),
+        ),
+      ],
     ),
     GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '/part/:id',
+      parentNavigatorKey: rootKey,
+      path: '/item/:id',
       builder: (c, s) {
         final raw = s.pathParameters['id']!;
-        return PartEditScreen(partId: raw == 'new' ? null : int.parse(raw));
+        return CatalogItemScreen(itemId: raw == 'new' ? null : int.parse(raw));
       },
     ),
     GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '/work/:id',
+      parentNavigatorKey: rootKey,
+      path: '/client/:id',
       builder: (c, s) {
         final raw = s.pathParameters['id']!;
-        return WorkEditScreen(workId: raw == 'new' ? null : int.parse(raw));
+        return ClientScreen(clientId: raw == 'new' ? null : int.parse(raw));
       },
     ),
-    GoRoute(parentNavigatorKey: rootNavigatorKey, path: '/profile', builder: (c, s) => const ProfileScreen()),
-    GoRoute(parentNavigatorKey: rootNavigatorKey, path: '/backup', builder: (c, s) => const BackupScreen()),
   ],
 );

@@ -1,435 +1,548 @@
-import 'package:flutter/widgets.dart';
-
 import '../../domain/enums.dart';
 
-/// Строки интерфейса. Абстрактный класс + реализация на каждый язык:
-/// компилятор не даст забыть перевод.
-abstract class S {
-  const S();
+/// Строки интерфейса и документа. Ключа нет в таджикском — берётся русский.
+class S {
+  final String code; // ru | tg
+  final Map<String, String> _m;
+  const S._(this.code, this._m);
 
-  static S forCode(String code) => code == 'tg' ? const _Tg() : const _Ru();
+  static S forCode(String code) => code == 'tg' ? const S._('tg', _tg) : const S._('ru', _ru);
 
-  static const supported = [Locale('ru'), Locale('tg')];
+  String _t(String k) => _m[k] ?? _ru[k] ?? k;
+  String t(String k) => _t(k);
 
-  /// 'ru' | 'tg'
-  String get code;
+  // --- общее
+  String get appTitle => _t('appTitle');
+  String get estimates => _t('estimates');
+  String get catalog => _t('catalog');
+  String get clients => _t('clients');
+  String get profile => _t('profile');
+  String get save => _t('save');
+  String get cancel => _t('cancel');
+  String get delete => _t('delete');
+  String get edit => _t('edit');
+  String get add => _t('add');
+  String get ok => _t('ok');
+  String get rename => _t('rename');
+  String get nothingFound => _t('nothingFound');
+  String get deleteConfirm => _t('deleteConfirm');
+  String get required => _t('required');
+  String get invalidNumber => _t('invalidNumber');
+  String get all => _t('all');
+  String get saved => _t('saved');
+  String get duplicate => _t('duplicate');
 
-  String get appTitle;
-  String get estimates;
-  String get catalog;
-  String get works;
-  String get more;
-  String get profile;
-  String get backup;
+  String status(EstimateStatus st) => _t('st_${st.name}');
+  String kind(ItemKind k) => _t('kind_${k.name}');
 
-  // Общие
-  String get save;
-  String get cancel;
-  String get delete;
-  String get edit;
-  String get add;
-  String get rename;
-  String get ok;
-  String get search;
-  String get searchHint;
-  String get nothingFound;
-  String get requiredField;
-  String get invalidNumber;
-  String get deleteConfirm;
-  String get yes;
-  String get no;
-  String get all;
+  // --- мои сметы
+  String get myEstimates => _t('myEstimates');
+  String get searchEstimates => _t('searchEstimates');
+  String get newEstimate => _t('newEstimate');
+  String get emptyEstimates => _t('emptyEstimates');
+  String positions(int n) => code == 'tg' ? '$n мавқеъ' : '$n ${_plural(n, 'позиция', 'позиции', 'позиций')}';
+  String roomsCount(int n) => code == 'tg' ? '$n ҳуҷра' : '$n ${_plural(n, 'комната', 'комнаты', 'комнат')}';
 
-  // Смета
-  String get newEstimate;
-  String get estimateNo;
-  String get client;
-  String get clientName;
-  String get clientPhone;
-  String get objectAddress;
-  String get estimateTitle;
-  String get note;
-  String get rooms;
-  String get addRoom;
-  String get roomName;
-  String get commonRoom;
-  String get material;
-  String get work;
-  String get expense;
-  String get materials;
-  String get worksSum;
-  String get expenses;
-  String get subtotal;
-  String get discount;
-  String get discountNone;
-  String get discountPercent;
-  String get discountAmount;
-  String get advance;
-  String get toPay;
-  String get total;
-  String get qty;
-  String get price;
-  String get unit;
-  String get sum;
-  String get name;
-  String get details;
-  String get status;
-  String get emptyEstimates;
-  String get emptyRoom;
-  String get duplicate;
-  String get autosaved;
-  String get addExpense;
-  String get addCustom;
-  String get totalsAndPayment;
-  String get estimateInfo;
-  String get created;
+  // --- смета
+  String get estimateNo => _t('estimateNo');
+  String get addRoom => _t('addRoom');
+  String get roomName => _t('roomName');
+  String get addLine => _t('addLine');
+  String get legendPart => _t('legendPart');
+  String get legendService => _t('legendService');
+  String get workSuffix => _t('workSuffix');
+  String get materials => _t('materials');
+  String get work => _t('work');
+  String get extrasShort => _t('extrasShort');
+  String get extras => _t('extras');
+  String get total => _t('total');
+  String get totalsAndPdf => _t('totalsAndPdf');
+  String get client => _t('client');
+  String get clientPhone => _t('clientPhone');
+  String get object => _t('object');
+  String get address => _t('address');
+  String get date => _t('date');
+  String get headerEdit => _t('headerEdit');
+  String get emptyRoom => _t('emptyRoom');
+  String get pickClient => _t('pickClient');
+  String get workTerm => _t('workTerm');
+  String get workTermHint => _t('workTermHint');
+  String get statusLabel => _t('statusLabel');
+  String get qty => _t('qty');
+  String get name => _t('name');
+  String get description => _t('description');
+  String get unit => _t('unit');
 
-  // Быстрое добавление
-  String get quickAdd;
-  String get frequent;
-  String get suggestedWorks;
-  String get added;
-  String get addTo;
+  // --- добавить позицию
+  String get addTitle => _t('addTitle');
+  String get searchHint => _t('searchHint');
+  String found(int n, String room) => code == 'tg' ? 'Ёфт шуд $n · ба «$room»' : 'Найдено $n · в комнату «$room»';
+  String get partPrice => _t('partPrice');
+  String get servicePrice => _t('servicePrice');
+  String priceFrom(String d) => code == 'tg' ? 'Нарх аз $d' : 'Цена от $d';
+  String get priceOld => _t('priceOld');
+  String get savesToCatalog => _t('savesToCatalog');
+  String get addToEstimate => _t('addToEstimate');
+  String get createOwn => _t('createOwn');
+  String get partWord => _t('partWord');
+  String get serviceWord => _t('serviceWord');
+  String get works => _t('works');
 
-  // Каталог / работы
-  String get category;
-  String get brand;
-  String get model;
-  String get size;
-  String get purpose;
-  String get priceDate;
-  String get photo;
-  String get takePhoto;
-  String get fromGallery;
-  String get removePhoto;
-  String get builtIn;
-  String get custom;
-  String get newPart;
-  String get editPart;
-  String get newWork;
-  String get editWork;
-  String get linkedDevices;
-  String get linkCategory;
-  String get linkPart;
-  String get noLinks;
-  String get usedIn;
+  // --- итоги
+  String get totalsTitle => _t('totalsTitle');
+  String get docKind => _t('docKind');
+  String docKindTitle(DocKind k) => _t('doc_${k.name}');
+  String docKindSub(DocKind k) => _t('docSub_${k.name}');
+  String get discount => _t('discount');
+  String get toPay => _t('toPay');
+  String get advance => _t('advance');
+  String get remainder => _t('remainder');
+  String get docWithLogo => _t('docWithLogo');
+  String get docWithLogoSub => _t('docWithLogoSub');
+  String get openPreview => _t('openPreview');
+  String get taxiSeparate => _t('taxiSeparate');
+  String get taxiSeparateHint => _t('taxiSeparateHint');
+  String get viewDocument => _t('viewDocument');
+  String get checkFirst => _t('checkFirst');
 
-  // Профиль
-  String get masterName;
-  String get company;
-  String get phone;
-  String get telegram;
-  String get logo;
-  String get currency;
-  String get currencySymbol;
-  String get language;
-  String get theme;
-  String get themeSystem;
-  String get themeLight;
-  String get themeDark;
-  String get pdfFooter;
-  String get pdfFooterHint;
+  // --- просмотр
+  String get previewTitle => _t('previewTitle');
+  String page(int i, int n) => code == 'tg' ? 'Саҳ. $i аз $n' : 'Стр. $i из $n';
+  String get allRight => _t('allRight');
+  String get download => _t('download');
+  String get send => _t('send');
+  String get downloadAs => _t('downloadAs');
+  String savedTo(String where) => code == 'tg' ? 'Нигоҳ дошта шуд: $where' : 'Сохранено: $where';
 
-  // Экспорт
-  String get exportPdf;
-  String get exportExcel;
-  String get pdfTitle;
-  String get date;
-  String get contractor;
-  String get customer;
-  String get signature;
-  String get itemsCount;
+  // --- профиль
+  String get profileTitle => _t('profileTitle');
+  String get profileSub => _t('profileSub');
+  String get logo => _t('logo');
+  String get logoHint => _t('logoHint');
+  String get replace => _t('replace');
+  String get remove => _t('remove');
+  String get about => _t('about');
+  String get company => _t('company');
+  String get slogan => _t('slogan');
+  String get services => _t('services');
+  String get masterName => _t('masterName');
+  String get contacts => _t('contacts');
+  String get phone => _t('phone');
+  String get messenger => _t('messenger');
+  String get workshop => _t('workshop');
+  String get docSettings => _t('docSettings');
+  String get currency => _t('currency');
+  String get currencyShort => _t('currencyShort');
+  String get priceDays => _t('priceDays');
+  String get warranty => _t('warranty');
+  String get advanceDefault => _t('advanceDefault');
+  String get footer => _t('footer');
+  String get headerPreview => _t('headerPreview');
+  String get backup => _t('backup');
+  String get backupCreate => _t('backupCreate');
+  String get backupRestore => _t('backupRestore');
+  String get restoreWarning => _t('restoreWarning');
+  String get restoreDone => _t('restoreDone');
+  String get backupError => _t('backupError');
+  String get language => _t('language');
+  String get theme => _t('theme');
+  String get themeSystem => _t('themeSystem');
+  String get themeLight => _t('themeLight');
+  String get themeDark => _t('themeDark');
+  String get crop => _t('crop');
+  String get noCrop => _t('noCrop');
+  String get cropHint => _t('cropHint');
 
-  // Резерв
-  String get backupCreate;
-  String get backupRestore;
-  String get backupHint;
-  String get restoreWarning;
-  String get restoreDone;
-  String get backupError;
+  // --- каталог
+  String get perUnit => _t('perUnit');
+  String get importExcel => _t('importExcel');
+  String get exportExcel => _t('exportExcel');
+  String imported(int n) => code == 'tg' ? 'Ворид шуд: $n' : 'Импортировано: $n';
+  String get newItem => _t('newItem');
+  String get category => _t('category');
+  String get brand => _t('brand');
+  String get model => _t('model');
+  String get size => _t('size');
+  String get purpose => _t('purpose');
+  String get photo => _t('photo');
+  String get camera => _t('camera');
+  String get gallery => _t('gallery');
+  String get isTaxi => _t('isTaxi');
+  String get type => _t('type');
+  String get priceDate => _t('priceDate');
 
-  String statusLabel(EstimateStatus s);
-  String kindLabel(ItemKind k);
+  // --- клиенты
+  String get newClient => _t('newClient');
+  String get note => _t('note');
+  String get noEstimatesYet => _t('noEstimatesYet');
+
+  // --- документ
+  String pdfTitle(DocKind k) => _t('pdf_${k.name}');
+  String get pdfFrom => _t('pdfFrom');
+  String get customer => _t('customer');
+  String get tel => _t('tel');
+  String get colNo => '№';
+  String get colName => _t('colName');
+  String get colUnit => _t('colUnit');
+  String get colQty => _t('colQty');
+  String get colPart => _t('colPart');
+  String get colService => _t('colService');
+  String get colSum => _t('colSum');
+  String roomTotal(String room) => '${_t('roomTotal')}: ${room.toLowerCase()}';
+  String get conditions => _t('conditions');
+  String condPrices(int d) => code == 'tg' ? 'Нархҳо $d рӯз эътибор доранд.' : 'Цены действительны $d ${_plural(d, 'день', 'дня', 'дней')}.';
+  String condTerm(String t) => code == 'tg' ? 'Мӯҳлати корҳо: $t.' : 'Срок работ: $t.';
+  String condWarranty(int m) =>
+      code == 'tg' ? 'Кафолат ба корҳо: $m моҳ.' : 'Гарантия на работы: $m ${_plural(m, 'месяц', 'месяца', 'месяцев')}.';
+  String condCurrency(String c) => code == 'tg' ? 'Ҳамаи маблағҳо бо $c.' : 'Все суммы указаны в $c.';
+  String get totalToPay => _t('totalToPay');
+  String get totalParts => _t('totalParts');
+  String get workNotIncluded => _t('workNotIncluded');
+  String advanceN(int p) => '${_t('advance')} $p%';
+  String get master => _t('master');
+  String get signature => _t('signature');
+  String get fileWord => _t('fileWord');
+
+  static String _plural(int n, String one, String few, String many) {
+    final m10 = n % 10, m100 = n % 100;
+    if (m10 == 1 && m100 != 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
 }
 
-class _Ru extends S {
-  const _Ru();
-  @override String get code => 'ru';
-  @override String get appTitle => 'Смета-мастер';
-  @override String get estimates => 'Сметы';
-  @override String get catalog => 'Каталог';
-  @override String get works => 'Работы';
-  @override String get more => 'Ещё';
-  @override String get profile => 'Профиль мастера';
-  @override String get backup => 'Резервная копия';
-  @override String get save => 'Сохранить';
-  @override String get cancel => 'Отмена';
-  @override String get delete => 'Удалить';
-  @override String get edit => 'Изменить';
-  @override String get add => 'Добавить';
-  @override String get rename => 'Переименовать';
-  @override String get ok => 'OK';
-  @override String get search => 'Поиск';
-  @override String get searchHint => 'Смеситель, кран 20, унитаз…';
-  @override String get nothingFound => 'Ничего не найдено';
-  @override String get requiredField => 'Обязательное поле';
-  @override String get invalidNumber => 'Неверное число';
-  @override String get deleteConfirm => 'Удалить безвозвратно?';
-  @override String get yes => 'Да';
-  @override String get no => 'Нет';
-  @override String get all => 'Все';
-  @override String get newEstimate => 'Новая смета';
-  @override String get estimateNo => 'Смета №';
-  @override String get client => 'Клиент';
-  @override String get clientName => 'Имя клиента';
-  @override String get clientPhone => 'Телефон клиента';
-  @override String get objectAddress => 'Адрес объекта';
-  @override String get estimateTitle => 'Название (объект)';
-  @override String get note => 'Примечание';
-  @override String get rooms => 'Комнаты';
-  @override String get addRoom => 'Комната';
-  @override String get roomName => 'Название комнаты';
-  @override String get commonRoom => 'Общее';
-  @override String get material => 'Материал';
-  @override String get work => 'Работа';
-  @override String get expense => 'Расход';
-  @override String get materials => 'Материалы';
-  @override String get worksSum => 'Работы';
-  @override String get expenses => 'Доп. расходы';
-  @override String get subtotal => 'Итого без скидки';
-  @override String get discount => 'Скидка';
-  @override String get discountNone => 'Без скидки';
-  @override String get discountPercent => 'Процент, %';
-  @override String get discountAmount => 'Сумма';
-  @override String get advance => 'Аванс';
-  @override String get toPay => 'К оплате';
-  @override String get total => 'Итого';
-  @override String get qty => 'Кол-во';
-  @override String get price => 'Цена';
-  @override String get unit => 'Ед.';
-  @override String get sum => 'Сумма';
-  @override String get name => 'Наименование';
-  @override String get details => 'Описание';
-  @override String get status => 'Статус';
-  @override String get emptyEstimates => 'Смет пока нет.\nНажмите «+», чтобы создать первую.';
-  @override String get emptyRoom => 'Пусто. Нажмите «+», чтобы добавить.';
-  @override String get duplicate => 'Копия сметы';
-  @override String get autosaved => 'Сохранено';
-  @override String get addExpense => 'Доп. расход';
-  @override String get addCustom => 'Своя позиция';
-  @override String get totalsAndPayment => 'Скидка и аванс';
-  @override String get estimateInfo => 'Клиент и объект';
-  @override String get created => 'Создана';
-  @override String get quickAdd => 'Быстрое добавление';
-  @override String get frequent => 'Частые';
-  @override String get suggestedWorks => 'Добавить работу?';
-  @override String get added => 'Добавлено';
-  @override String get addTo => 'В комнату';
-  @override String get category => 'Категория';
-  @override String get brand => 'Марка';
-  @override String get model => 'Модель';
-  @override String get size => 'Размер';
-  @override String get purpose => 'Назначение';
-  @override String get priceDate => 'Дата цены';
-  @override String get photo => 'Фото';
-  @override String get takePhoto => 'Камера';
-  @override String get fromGallery => 'Галерея';
-  @override String get removePhoto => 'Убрать фото';
-  @override String get builtIn => 'Встроенная';
-  @override String get custom => 'Моя';
-  @override String get newPart => 'Новая деталь';
-  @override String get editPart => 'Деталь';
-  @override String get newWork => 'Новая работа';
-  @override String get editWork => 'Работа';
-  @override String get linkedDevices => 'Связанные устройства';
-  @override String get linkCategory => '+ Категория';
-  @override String get linkPart => '+ Деталь';
-  @override String get noLinks => 'Работа не предлагается автоматически';
-  @override String get usedIn => 'Использована раз';
-  @override String get masterName => 'Имя мастера';
-  @override String get company => 'Фирма';
-  @override String get phone => 'Телефон';
-  @override String get telegram => 'Telegram';
-  @override String get logo => 'Логотип';
-  @override String get currency => 'Валюта (код)';
-  @override String get currencySymbol => 'Обозначение валюты';
-  @override String get language => 'Язык';
-  @override String get theme => 'Тема';
-  @override String get themeSystem => 'Как в системе';
-  @override String get themeLight => 'Светлая';
-  @override String get themeDark => 'Тёмная';
-  @override String get pdfFooter => 'Текст внизу PDF';
-  @override String get pdfFooterHint => 'Гарантия 12 месяцев на работы…';
-  @override String get exportPdf => 'PDF';
-  @override String get exportExcel => 'Excel';
-  @override String get pdfTitle => 'СМЕТА';
-  @override String get date => 'Дата';
-  @override String get contractor => 'Исполнитель';
-  @override String get customer => 'Заказчик';
-  @override String get signature => 'подпись';
-  @override String get itemsCount => 'позиций';
-  @override String get backupCreate => 'Создать копию и поделиться';
-  @override String get backupRestore => 'Восстановить из файла';
-  @override String get backupHint =>
-      'В копию входят профиль, каталог, прайс работ, все сметы, логотип и фото. '
-      'Сохраните файл в Telegram «Избранное» или на флешку.';
-  @override String get restoreWarning => 'Все текущие данные будут заменены данными из файла. Продолжить?';
-  @override String get restoreDone => 'Данные восстановлены';
-  @override String get backupError => 'Файл повреждён или не является копией Смета-мастера';
-  @override
-  String statusLabel(EstimateStatus s) => switch (s) {
-        EstimateStatus.draft => 'Черновик',
-        EstimateStatus.sent => 'Отправлена',
-        EstimateStatus.approved => 'Согласована',
-        EstimateStatus.inWork => 'В работе',
-        EstimateStatus.done => 'Выполнена',
-        EstimateStatus.cancelled => 'Отменена',
-      };
-  @override
-  String kindLabel(ItemKind k) => switch (k) {
-        ItemKind.material => material,
-        ItemKind.work => work,
-        ItemKind.expense => expense,
-      };
-}
+const _ru = <String, String>{
+  'appTitle': 'Смета-мастер',
+  'estimates': 'Сметы',
+  'catalog': 'Каталог',
+  'clients': 'Клиенты',
+  'profile': 'Профиль',
+  'save': 'Сохранить',
+  'cancel': 'Отмена',
+  'delete': 'Удалить',
+  'edit': 'Изменить',
+  'add': 'Добавить',
+  'ok': 'Готово',
+  'rename': 'Переименовать',
+  'nothingFound': 'Ничего не найдено',
+  'deleteConfirm': 'Удалить безвозвратно?',
+  'required': 'Заполните поле',
+  'invalidNumber': 'Неверное число',
+  'all': 'Все',
+  'saved': 'Сохранено',
+  'duplicate': 'Копия сметы',
+  'st_draft': 'Черновик',
+  'st_sent': 'Отправлена',
+  'st_approved': 'Согласована',
+  'st_inWork': 'В работе',
+  'st_closed': 'Закрыта',
+  'kind_part': 'Деталь',
+  'kind_work': 'Работа',
+  'kind_extra': 'Доп. расход',
+  'myEstimates': 'Мои сметы',
+  'searchEstimates': 'Клиент, адрес, №',
+  'newEstimate': 'Новая смета',
+  'emptyEstimates': 'Смет пока нет.\nНажмите «Новая смета».',
+  'estimateNo': 'Смета №',
+  'addRoom': '+ Комната',
+  'roomName': 'Название комнаты',
+  'addLine': 'Добавить позицию',
+  'legendPart': 'Деталь',
+  'legendService': 'Услуга (работа)',
+  'workSuffix': 'работа',
+  'materials': 'Материалы',
+  'work': 'Работа',
+  'extrasShort': 'Доп.',
+  'extras': 'Доп. расходы',
+  'total': 'Итого',
+  'totalsAndPdf': 'Итоги и PDF',
+  'client': 'Заказчик',
+  'clientPhone': 'Телефон',
+  'object': 'Объект',
+  'address': 'Адрес',
+  'date': 'Дата',
+  'headerEdit': 'Заказчик и объект',
+  'emptyRoom': 'В комнате пока пусто',
+  'pickClient': 'Выбрать из клиентов',
+  'workTerm': 'Срок работ',
+  'workTermHint': '4–5 рабочих дней',
+  'statusLabel': 'Статус',
+  'qty': 'Количество',
+  'name': 'Название',
+  'description': 'Описание',
+  'unit': 'Ед.',
+  'addTitle': 'Добавить позицию',
+  'searchHint': 'Название, марка, размер…',
+  'partPrice': 'Цена детали',
+  'servicePrice': 'Цена услуги',
+  'priceOld': 'цена старше 30 дней — уточните',
+  'savesToCatalog': 'новая цена сохранится в каталог',
+  'addToEstimate': 'Добавить в смету',
+  'createOwn': 'Создать свою позицию',
+  'partWord': 'деталь',
+  'serviceWord': 'услуга',
+  'works': 'Работы',
+  'totalsTitle': 'Итоги и отправка',
+  'docKind': 'Вид документа',
+  'doc_full': 'Детали + услуги',
+  'doc_partsOnly': 'Только детали',
+  'docSub_full': 'с оплатой работы',
+  'docSub_partsOnly': 'без оплаты услуг',
+  'discount': 'Скидка',
+  'toPay': 'К оплате',
+  'advance': 'Аванс',
+  'remainder': 'Остаток после работ',
+  'docWithLogo': 'Документ с логотипом',
+  'docWithLogoSub': 'A4 · таблица по комнатам · деталь и услуга отдельно · подписи',
+  'openPreview': 'Открыть просмотр',
+  'taxiSeparate': 'Такси отдельной строкой',
+  'taxiSeparateHint': 'Выключено — такси не входит в документ',
+  'viewDocument': 'Посмотреть документ',
+  'checkFirst': 'Сначала проверьте документ, потом скачайте или отправьте',
+  'previewTitle': 'Просмотр документа',
+  'allRight': 'Всё верно? Скачайте или отправьте',
+  'download': 'Скачать',
+  'send': 'Отправить',
+  'downloadAs': 'Скачать как',
+  'profileTitle': 'Профиль и документ',
+  'profileSub': 'Эти данные попадают в шапку сметы',
+  'logo': 'Логотип',
+  'logoHint': 'PNG или JPG, лучше квадратный, от 500×500',
+  'replace': 'Заменить',
+  'remove': 'Убрать',
+  'about': 'О ФИРМЕ',
+  'company': 'Название фирмы',
+  'slogan': 'Слоган',
+  'services': 'Описание услуг',
+  'masterName': 'Имя мастера',
+  'contacts': 'КОНТАКТЫ',
+  'phone': 'Телефон',
+  'messenger': 'Telegram / WhatsApp',
+  'workshop': 'Адрес / мастерская',
+  'docSettings': 'НАСТРОЙКИ ДОКУМЕНТА',
+  'currency': 'Валюта',
+  'currencyShort': 'Сокращение',
+  'priceDays': 'Цены действуют, дней',
+  'warranty': 'Гарантия, мес.',
+  'advanceDefault': 'Аванс по умолч., %',
+  'footer': 'Текст внизу документа',
+  'headerPreview': 'ТАК ВЫГЛЯДИТ ШАПКА',
+  'backup': 'РЕЗЕРВНАЯ КОПИЯ',
+  'backupCreate': 'Сохранить копию в файл',
+  'backupRestore': 'Восстановить из файла',
+  'restoreWarning': 'Все текущие данные заменятся данными из файла. Продолжить?',
+  'restoreDone': 'Данные восстановлены',
+  'backupError': 'Файл повреждён или это не копия Смета-мастера',
+  'language': 'ЯЗЫК',
+  'theme': 'ТЕМА',
+  'themeSystem': 'Как в системе',
+  'themeLight': 'Светлая',
+  'themeDark': 'Тёмная',
+  'crop': 'Обрезать',
+  'noCrop': 'Без обрезки',
+  'cropHint': 'Двигайте и масштабируйте логотип двумя пальцами',
+  'perUnit': 'Итого за ед.',
+  'importExcel': 'Импорт из Excel',
+  'exportExcel': 'Экспорт в Excel',
+  'newItem': 'Новая позиция',
+  'category': 'Категория',
+  'brand': 'Марка',
+  'model': 'Модель',
+  'size': 'Размер / диаметр',
+  'purpose': 'Назначение',
+  'photo': 'Фото',
+  'camera': 'Камера',
+  'gallery': 'Галерея',
+  'isTaxi': 'Это такси',
+  'type': 'Тип',
+  'priceDate': 'Дата цены',
+  'newClient': 'Новый клиент',
+  'note': 'Заметка',
+  'noEstimatesYet': 'Смет у клиента пока нет',
+  'pdf_full': 'СМЕТА',
+  'pdf_partsOnly': 'СМЕТА НА ДЕТАЛИ',
+  'pdfFrom': 'от',
+  'customer': 'Заказчик',
+  'tel': 'Тел.',
+  'colName': 'Наименование и описание',
+  'colUnit': 'Ед.',
+  'colQty': 'Кол-во',
+  'colPart': 'Цена детали',
+  'colService': 'Цена услуги',
+  'colSum': 'Сумма',
+  'roomTotal': 'Итого',
+  'conditions': 'Условия',
+  'totalToPay': 'ИТОГО К ОПЛАТЕ',
+  'totalParts': 'ИТОГО ЗА ДЕТАЛИ',
+  'workNotIncluded': 'Стоимость работ не включена',
+  'master': 'Мастер',
+  'signature': 'подпись',
+  'fileWord': 'Смета',
+};
 
-class _Tg extends S {
-  const _Tg();
-  @override String get code => 'tg';
-  @override String get appTitle => 'Смета-мастер';
-  @override String get estimates => 'Сметаҳо';
-  @override String get catalog => 'Каталог';
-  @override String get works => 'Корҳо';
-  @override String get more => 'Боз';
-  @override String get profile => 'Профили устод';
-  @override String get backup => 'Нусхаи эҳтиётӣ';
-  @override String get save => 'Нигоҳ доштан';
-  @override String get cancel => 'Бекор';
-  @override String get delete => 'Нест кардан';
-  @override String get edit => 'Тағйир додан';
-  @override String get add => 'Илова';
-  @override String get rename => 'Иваз кардани ном';
-  @override String get ok => 'OK';
-  @override String get search => 'Ҷустуҷӯ';
-  @override String get searchHint => 'Омехтакунак, кран 20, унитаз…';
-  @override String get nothingFound => 'Чизе ёфт нашуд';
-  @override String get requiredField => 'Майдони ҳатмӣ';
-  @override String get invalidNumber => 'Рақами нодуруст';
-  @override String get deleteConfirm => 'Комилан нест карда шавад?';
-  @override String get yes => 'Ҳа';
-  @override String get no => 'Не';
-  @override String get all => 'Ҳама';
-  @override String get newEstimate => 'Сметаи нав';
-  @override String get estimateNo => 'Смета №';
-  @override String get client => 'Мизоҷ';
-  @override String get clientName => 'Номи мизоҷ';
-  @override String get clientPhone => 'Телефони мизоҷ';
-  @override String get objectAddress => 'Суроғаи объект';
-  @override String get estimateTitle => 'Ном (объект)';
-  @override String get note => 'Эзоҳ';
-  @override String get rooms => 'Ҳуҷраҳо';
-  @override String get addRoom => 'Ҳуҷра';
-  @override String get roomName => 'Номи ҳуҷра';
-  @override String get commonRoom => 'Умумӣ';
-  @override String get material => 'Мавод';
-  @override String get work => 'Кор';
-  @override String get expense => 'Харочот';
-  @override String get materials => 'Маводҳо';
-  @override String get worksSum => 'Корҳо';
-  @override String get expenses => 'Харочоти иловагӣ';
-  @override String get subtotal => 'Ҳамагӣ бе тахфиф';
-  @override String get discount => 'Тахфиф';
-  @override String get discountNone => 'Бе тахфиф';
-  @override String get discountPercent => 'Фоиз, %';
-  @override String get discountAmount => 'Маблағ';
-  @override String get advance => 'Пешпардохт';
-  @override String get toPay => 'Барои пардохт';
-  @override String get total => 'Ҳамагӣ';
-  @override String get qty => 'Миқдор';
-  @override String get price => 'Нарх';
-  @override String get unit => 'Воҳ.';
-  @override String get sum => 'Маблағ';
-  @override String get name => 'Номгӯй';
-  @override String get details => 'Тавсиф';
-  @override String get status => 'Ҳолат';
-  @override String get emptyEstimates => 'Ҳоло смета нест.\nБарои сохтан «+»-ро пахш кунед.';
-  @override String get emptyRoom => 'Холӣ. Барои илова «+»-ро пахш кунед.';
-  @override String get duplicate => 'Нусхаи смета';
-  @override String get autosaved => 'Нигоҳ дошта шуд';
-  @override String get addExpense => 'Харочоти иловагӣ';
-  @override String get addCustom => 'Мавқеи худӣ';
-  @override String get totalsAndPayment => 'Тахфиф ва пешпардохт';
-  @override String get estimateInfo => 'Мизоҷ ва объект';
-  @override String get created => 'Сохта шуд';
-  @override String get quickAdd => 'Иловаи зуд';
-  @override String get frequent => 'Серистифода';
-  @override String get suggestedWorks => 'Кор илова шавад?';
-  @override String get added => 'Илова шуд';
-  @override String get addTo => 'Ба ҳуҷра';
-  @override String get category => 'Категория';
-  @override String get brand => 'Тамға';
-  @override String get model => 'Модел';
-  @override String get size => 'Андоза';
-  @override String get purpose => 'Таъинот';
-  @override String get priceDate => 'Санаи нарх';
-  @override String get photo => 'Акс';
-  @override String get takePhoto => 'Камера';
-  @override String get fromGallery => 'Галерея';
-  @override String get removePhoto => 'Тоза кардани акс';
-  @override String get builtIn => 'Дарунсохт';
-  @override String get custom => 'Худам';
-  @override String get newPart => 'Қисми нав';
-  @override String get editPart => 'Қисм';
-  @override String get newWork => 'Кори нав';
-  @override String get editWork => 'Кор';
-  @override String get linkedDevices => 'Дастгоҳҳои алоқаманд';
-  @override String get linkCategory => '+ Категория';
-  @override String get linkPart => '+ Қисм';
-  @override String get noLinks => 'Кор худкор пешниҳод намешавад';
-  @override String get usedIn => 'Истифода шуд';
-  @override String get masterName => 'Номи устод';
-  @override String get company => 'Ширкат';
-  @override String get phone => 'Телефон';
-  @override String get telegram => 'Telegram';
-  @override String get logo => 'Логотип';
-  @override String get currency => 'Асъор (рамз)';
-  @override String get currencySymbol => 'Аломати асъор';
-  @override String get language => 'Забон';
-  @override String get theme => 'Мавзӯъ';
-  @override String get themeSystem => 'Мисли система';
-  @override String get themeLight => 'Равшан';
-  @override String get themeDark => 'Торик';
-  @override String get pdfFooter => 'Матн дар поёни PDF';
-  @override String get pdfFooterHint => 'Кафолат ба корҳо 12 моҳ…';
-  @override String get exportPdf => 'PDF';
-  @override String get exportExcel => 'Excel';
-  @override String get pdfTitle => 'СМЕТА';
-  @override String get date => 'Сана';
-  @override String get contractor => 'Иҷрокунанда';
-  @override String get customer => 'Фармоишгар';
-  @override String get signature => 'имзо';
-  @override String get itemsCount => 'мавқеъ';
-  @override String get backupCreate => 'Сохтани нусха ва фиристодан';
-  @override String get backupRestore => 'Барқарор кардан аз файл';
-  @override String get backupHint =>
-      'Ба нусха профил, каталог, нархномаи корҳо, ҳамаи сметаҳо, логотип ва аксҳо дохил мешаванд. '
-      'Файлро дар Telegram «Избранное» ё флешка нигоҳ доред.';
-  @override String get restoreWarning => 'Ҳамаи маълумоти ҷорӣ бо маълумоти файл иваз мешавад. Идома диҳем?';
-  @override String get restoreDone => 'Маълумот барқарор шуд';
-  @override String get backupError => 'Файл вайрон аст ё нусхаи Смета-мастер нест';
-  @override
-  String statusLabel(EstimateStatus s) => switch (s) {
-        EstimateStatus.draft => 'Сиёҳнавис',
-        EstimateStatus.sent => 'Фиристода шуд',
-        EstimateStatus.approved => 'Мувофиқа шуд',
-        EstimateStatus.inWork => 'Дар кор',
-        EstimateStatus.done => 'Иҷро шуд',
-        EstimateStatus.cancelled => 'Бекор шуд',
-      };
-  @override
-  String kindLabel(ItemKind k) => switch (k) {
-        ItemKind.material => material,
-        ItemKind.work => work,
-        ItemKind.expense => expense,
-      };
-}
+const _tg = <String, String>{
+  'estimates': 'Сметаҳо',
+  'catalog': 'Каталог',
+  'clients': 'Мизоҷон',
+  'profile': 'Профил',
+  'save': 'Нигоҳ доштан',
+  'cancel': 'Бекор',
+  'delete': 'Нест кардан',
+  'edit': 'Тағйир',
+  'add': 'Илова',
+  'ok': 'Тайёр',
+  'rename': 'Иваз кардани ном',
+  'nothingFound': 'Чизе ёфт нашуд',
+  'deleteConfirm': 'Комилан нест карда шавад?',
+  'required': 'Майдонро пур кунед',
+  'invalidNumber': 'Рақами нодуруст',
+  'all': 'Ҳама',
+  'saved': 'Нигоҳ дошта шуд',
+  'duplicate': 'Нусхаи смета',
+  'st_draft': 'Сиёҳнавис',
+  'st_sent': 'Фиристода шуд',
+  'st_approved': 'Мувофиқа шуд',
+  'st_inWork': 'Дар кор',
+  'st_closed': 'Пӯшида',
+  'kind_part': 'Қисм',
+  'kind_work': 'Кор',
+  'kind_extra': 'Хароҷоти иловагӣ',
+  'myEstimates': 'Сметаҳои ман',
+  'searchEstimates': 'Мизоҷ, суроға, №',
+  'newEstimate': 'Сметаи нав',
+  'emptyEstimates': 'Ҳоло смета нест.\n«Сметаи нав»-ро пахш кунед.',
+  'addRoom': '+ Ҳуҷра',
+  'roomName': 'Номи ҳуҷра',
+  'addLine': 'Илова кардани мавқеъ',
+  'legendPart': 'Қисм',
+  'legendService': 'Хизмат (кор)',
+  'workSuffix': 'кор',
+  'materials': 'Маводҳо',
+  'work': 'Кор',
+  'extrasShort': 'Илов.',
+  'extras': 'Хароҷоти иловагӣ',
+  'total': 'Ҳамагӣ',
+  'totalsAndPdf': 'Ҷамъбаст ва PDF',
+  'client': 'Фармоишгар',
+  'clientPhone': 'Телефон',
+  'object': 'Объект',
+  'address': 'Суроға',
+  'date': 'Сана',
+  'headerEdit': 'Фармоишгар ва объект',
+  'emptyRoom': 'Дар ҳуҷра ҳоло холӣ аст',
+  'pickClient': 'Аз мизоҷон интихоб кардан',
+  'workTerm': 'Мӯҳлати корҳо',
+  'workTermHint': '4–5 рӯзи корӣ',
+  'statusLabel': 'Ҳолат',
+  'qty': 'Миқдор',
+  'name': 'Ном',
+  'description': 'Тавсиф',
+  'unit': 'Воҳ.',
+  'addTitle': 'Илова кардани мавқеъ',
+  'searchHint': 'Ном, тамға, андоза…',
+  'partPrice': 'Нархи қисм',
+  'servicePrice': 'Нархи хизмат',
+  'priceOld': 'нарх аз 30 рӯз кӯҳна аст — аниқ кунед',
+  'savesToCatalog': 'нархи нав дар каталог нигоҳ дошта мешавад',
+  'addToEstimate': 'Ба смета илова кардан',
+  'createOwn': 'Мавқеи худро сохтан',
+  'partWord': 'қисм',
+  'serviceWord': 'хизмат',
+  'works': 'Корҳо',
+  'totalsTitle': 'Ҷамъбаст ва фиристодан',
+  'docKind': 'Намуди ҳуҷҷат',
+  'doc_full': 'Қисмҳо + хизматҳо',
+  'doc_partsOnly': 'Танҳо қисмҳо',
+  'docSub_full': 'бо пардохти кор',
+  'docSub_partsOnly': 'бе пардохти хизматҳо',
+  'discount': 'Тахфиф',
+  'toPay': 'Барои пардохт',
+  'advance': 'Пешпардохт',
+  'remainder': 'Боқимонда пас аз кор',
+  'docWithLogo': 'Ҳуҷҷат бо логотип',
+  'docWithLogoSub': 'A4 · ҷадвал аз рӯи ҳуҷраҳо · қисм ва хизмат алоҳида · имзоҳо',
+  'openPreview': 'Кушодани намоиш',
+  'taxiSeparate': 'Такси дар сатри алоҳида',
+  'taxiSeparateHint': 'Хомӯш — такси ба ҳуҷҷат дохил намешавад',
+  'viewDocument': 'Дидани ҳуҷҷат',
+  'checkFirst': 'Аввал ҳуҷҷатро санҷед, баъд боргирӣ кунед ё фиристед',
+  'previewTitle': 'Намоиши ҳуҷҷат',
+  'allRight': 'Ҳама дуруст? Боргирӣ кунед ё фиристед',
+  'download': 'Боргирӣ',
+  'send': 'Фиристодан',
+  'downloadAs': 'Боргирӣ ҳамчун',
+  'profileTitle': 'Профил ва ҳуҷҷат',
+  'profileSub': 'Ин маълумот ба сарлавҳаи смета дохил мешавад',
+  'logo': 'Логотип',
+  'logoHint': 'PNG ё JPG, беҳтар мураббаъ, аз 500×500',
+  'replace': 'Иваз кардан',
+  'remove': 'Тоза кардан',
+  'about': 'ДАР БОРАИ ШИРКАТ',
+  'company': 'Номи ширкат',
+  'slogan': 'Шиор',
+  'services': 'Тавсифи хизматҳо',
+  'masterName': 'Номи устод',
+  'contacts': 'ТАМОС',
+  'phone': 'Телефон',
+  'messenger': 'Telegram / WhatsApp',
+  'workshop': 'Суроға / устохона',
+  'docSettings': 'ТАНЗИМОТИ ҲУҶҶАТ',
+  'currency': 'Асъор',
+  'currencyShort': 'Ихтисор',
+  'priceDays': 'Мӯҳлати нархҳо, рӯз',
+  'warranty': 'Кафолат, моҳ',
+  'advanceDefault': 'Пешпардохт, %',
+  'footer': 'Матн дар поёни ҳуҷҷат',
+  'headerPreview': 'САРЛАВҲА ЧУНИН МЕНАМОЯД',
+  'backup': 'НУСХАИ ЭҲТИЁТӢ',
+  'backupCreate': 'Нусхаро ба файл нигоҳ доштан',
+  'backupRestore': 'Аз файл барқарор кардан',
+  'restoreWarning': 'Ҳамаи маълумоти ҷорӣ бо маълумоти файл иваз мешавад. Идома диҳем?',
+  'restoreDone': 'Маълумот барқарор шуд',
+  'backupError': 'Файл вайрон аст ё нусхаи Смета-мастер нест',
+  'language': 'ЗАБОН',
+  'theme': 'МАВЗӮЪ',
+  'themeSystem': 'Мисли система',
+  'themeLight': 'Равшан',
+  'themeDark': 'Торик',
+  'crop': 'Буридан',
+  'noCrop': 'Бе буридан',
+  'cropHint': 'Логотипро бо ду ангушт ҳаракат ва калон кунед',
+  'perUnit': 'Ҳамагӣ барои воҳид',
+  'importExcel': 'Воридот аз Excel',
+  'exportExcel': 'Содирот ба Excel',
+  'newItem': 'Мавқеи нав',
+  'category': 'Категория',
+  'brand': 'Тамға',
+  'model': 'Модел',
+  'size': 'Андоза / диаметр',
+  'purpose': 'Таъинот',
+  'photo': 'Акс',
+  'camera': 'Камера',
+  'gallery': 'Галерея',
+  'isTaxi': 'Ин такси аст',
+  'type': 'Навъ',
+  'priceDate': 'Санаи нарх',
+  'newClient': 'Мизоҷи нав',
+  'note': 'Эзоҳ',
+  'noEstimatesYet': 'Мизоҷ ҳоло смета надорад',
+  'pdf_full': 'СМЕТА',
+  'pdf_partsOnly': 'СМЕТА БАРОИ ҚИСМҲО',
+  'pdfFrom': 'аз',
+  'customer': 'Фармоишгар',
+  'tel': 'Тел.',
+  'colName': 'Номгӯй ва тавсиф',
+  'colUnit': 'Воҳ.',
+  'colQty': 'Миқдор',
+  'colPart': 'Нархи қисм',
+  'colService': 'Нархи хизмат',
+  'colSum': 'Маблағ',
+  'roomTotal': 'Ҳамагӣ',
+  'conditions': 'Шартҳо',
+  'totalToPay': 'ҲАМАГӢ БАРОИ ПАРДОХТ',
+  'totalParts': 'ҲАМАГӢ БАРОИ ҚИСМҲО',
+  'workNotIncluded': 'Арзиши корҳо дохил нест',
+  'master': 'Устод',
+  'signature': 'имзо',
+  'fileWord': 'Смета',
+};

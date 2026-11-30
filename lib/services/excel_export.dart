@@ -1,158 +1,194 @@
-import 'dart:io';
-
-import 'package:excel/excel.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'dart:typed_data';
 
 import '../core/utils/money.dart';
 import '../domain/enums.dart';
-import 'estimate_document.dart';
+import 'document_data.dart';
+import 'xlsx_writer.dart';
 
-/// Excel-смета с живыми формулами: сумма строки = Кол-во × Цена,
-/// итоги комнат = СУММ, итоги по видам = СУММЕСЛИ по скрытому коду вида.
-/// Заказчик может поменять количество — всё пересчитается.
+/// Смета в Excel: те же колонки, что в PDF, суммы — формулами.
+/// Скрытые столбцы: сумма детали, сумма услуги и вид строки (P/W/E) —
+/// из них формулы собирают «Материалы», «Работу» и «Доп. расходы».
 class ExcelExport {
-  Future<File> build(EstimateDocument doc) async {
-    final s = doc.s;
-    final e = doc.estimate;
-    final excel = Excel.createExcel();
-    const sheetName = 'Smeta';
-    excel.rename('Sheet1', sheetName);
-    final sh = excel[sheetName];
+  static Uint8List build(DocumentData d) {
+    final s = d.s;
+    final p = d.profile;
+    final e = d.estimate;
+    final full = d.full;
+    final sh = XSheet(s.fileWord);
 
-    final bold = CellStyle(bold: true);
-    final title = CellStyle(bold: true, fontSize: 14);
-    final header = CellStyle(
-      bold: true,
-      fontColorHex: ExcelColor.fromHexString('#FFFFFFFF'),
-      backgroundColorHex: ExcelColor.fromHexString('#FF1B5A8C'),
-      horizontalAlign: HorizontalAlign.Center,
-    );
-    final roomStyle = CellStyle(bold: true, backgroundColorHex: ExcelColor.fromHexString('#FFDDEBF7'));
-    final money = CellStyle(numberFormat: NumFormat.standard_4, horizontalAlign: HorizontalAlign.Right);
-    final moneyBold = CellStyle(bold: true, numberFormat: NumFormat.standard_4, horizontalAlign: HorizontalAlign.Right);
+    // Колонки
+    const cNo = 0, cName = 1, cUnit = 2, cQty = 3, cPart = 4;
+    const cServ = 5;
+    final cSum = full ? 6 : 5;
+    final hP = cSum + 1, hS = cSum + 2, hK = cSum + 3;
+    String r(int c, int row) => XSheet.ref(c, row);
 
-    var r = 0; // текущая строка (0-based)
-    void set(int col, int row, CellValue v, [CellStyle? st]) {
-      final cell = sh.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row));
-      cell.value = v;
-      if (st != null) cell.cellStyle = st;
-    }
+    sh.colWidths.addAll({cNo: 5, cName: 46, cUnit: 7, cQty: 8, cPart: 13, if (full) cServ: 13, cSum: 14});
+    sh.hiddenCols.addAll({hP, hS, hK});
 
-    String a1(int col, int row) => CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row).cellId;
+    var row = 0;
 
-    // Шапка
-    final pr = doc.profile;
-    set(0, r++, TextCellValue(pr.company.isNotEmpty ? pr.company : pr.masterName), title);
-    final contacts = [pr.phone, if (pr.telegram.isNotEmpty) 'Telegram ${pr.telegram}'].where((x) => x.isNotEmpty).join(' · ');
-    if (contacts.isNotEmpty) set(0, r++, TextCellValue(contacts));
-    r++;
-    set(0, r++, TextCellValue('${s.pdfTitle} № ${e.number}  (${s.date}: ${_date(e.createdAt)})'), title);
-    if (e.title.isNotEmpty) set(0, r++, TextCellValue('${s.estimateTitle}: ${e.title}'));
-    if (e.clientName.isNotEmpty || e.clientPhone.isNotEmpty) {
-      set(0, r++, TextCellValue('${s.customer}: ${[e.clientName, e.clientPhone].where((x) => x.isNotEmpty).join(', ')}'));
-    }
-    if (e.objectAddress.isNotEmpty) set(0, r++, TextCellValue('${s.objectAddress}: ${e.objectAddress}'));
-    r++;
-
-    // Заголовок таблицы
-    final headers = ['№', s.name, s.unit, s.qty, '${s.price}, ${doc.currency}', '${s.sum}, ${doc.currency}', 'K'];
-    for (var c = 0; c < headers.length; c++) {
-      set(c, r, TextCellValue(headers[c]), header);
-    }
-    r++;
-    final firstDataRow = r;
-
-    var n = 0;
-    for (final b in doc.blocks) {
-      set(0, r, TextCellValue(''), roomStyle);
-      set(1, r, TextCellValue(b.name), roomStyle);
-      for (var c = 2; c <= 5; c++) {
-        set(c, r, TextCellValue(''), roomStyle);
+    // ---------- шапка: логотип слева, «СМЕТА» справа
+    if (d.logo != null) {
+      final size = imageSize(d.logo!) ?? (300, 300);
+      const h = 90;
+      final w = (size.$1 * h / size.$2).round().clamp(40, 260);
+      sh.image = XImage(d.logo!, d.logoExt == 'png' ? 'png' : 'jpeg', w, h);
+      for (var i = 0; i < 5; i++) {
+        sh.rowHeights[i] = 19;
       }
-      r++;
-      final start = r;
-      for (final i in b.items) {
-        n++;
-        set(0, r, IntCellValue(n));
-        set(1, r, TextCellValue(i.details.isEmpty ? i.name : '${i.name} (${i.details})'));
-        set(2, r, TextCellValue(i.unit));
-        set(3, r, DoubleCellValue(Qty.toDouble(i.qtyMilli)));
-        set(4, r, DoubleCellValue(Money.toMajor(i.priceDirams)), money);
-        set(5, r, FormulaCellValue('ROUND(${a1(3, r)}*${a1(4, r)},2)'), money);
-        set(6, r, TextCellValue(_kindCode(i.kind)));
-        r++;
-      }
-      final end = r - 1;
-      set(1, r, TextCellValue('${s.total}: ${b.name}'), bold);
-      set(5, r, FormulaCellValue('SUM(${a1(5, start)}:${a1(5, end)})'), moneyBold);
-      r += 2;
     }
-    final lastDataRow = r - 1;
+    sh.set(cSum, 0, XCell.text(s.pdfTitle(d.kind), style: XStyle.big));
+    sh.set(cSum, 1, XCell.text('№ ${e.number} ${s.pdfFrom} ${formatDate(e.date)}', style: XStyle.mutedRight));
+    row = d.logo != null ? 5 : 0;
 
-    // Итоги
-    String kindSum(String code) =>
-        'SUMIF(${a1(6, firstDataRow)}:${a1(6, lastDataRow)},"$code",${a1(5, firstDataRow)}:${a1(5, lastDataRow)})';
+    if (p.company.isNotEmpty) sh.set(cName, row++, XCell.text(p.company, style: XStyle.title));
+    if (p.slogan.isNotEmpty) sh.set(cName, row++, XCell.text(p.slogan.toUpperCase(), style: XStyle.muted));
+    if (p.services.isNotEmpty) sh.set(cName, row++, XCell.text(p.services));
+    final contacts = [
+      if (p.phone.isNotEmpty) '${s.tel}: ${p.phone}',
+      if (p.messenger.isNotEmpty) 'Telegram: ${p.messenger}',
+    ].join(' · ');
+    if (contacts.isNotEmpty) sh.set(cName, row++, XCell.text(contacts));
+    row++;
 
-    final matRow = r;
-    set(4, r, TextCellValue(s.materials), bold);
-    set(5, r++, FormulaCellValue(kindSum('M')), money);
-    final workRow = r;
-    set(4, r, TextCellValue(s.worksSum), bold);
-    set(5, r++, FormulaCellValue(kindSum('W')), money);
-    final expRow = r;
-    set(4, r, TextCellValue(s.expenses), bold);
-    set(5, r++, FormulaCellValue(kindSum('E')), money);
-    final subRow = r;
-    set(4, r, TextCellValue(s.subtotal), bold);
-    set(5, r++, FormulaCellValue('${a1(5, matRow)}+${a1(5, workRow)}+${a1(5, expRow)}'), moneyBold);
+    // ---------- заказчик
+    String v(String x) => x.trim().isEmpty ? '________________' : x;
+    sh.set(cName, row, XCell.text('${s.customer}: ${v(e.clientName)}'));
+    sh.set(cPart, row++, XCell.text('${s.clientPhone}: ${v(e.clientPhone)}'));
+    sh.set(cName, row, XCell.text('${s.object}: ${v(e.objectName)}'));
+    sh.set(cPart, row++, XCell.text('${s.address}: ${v(e.address)}'));
+    row++;
 
-    final discRow = r;
-    if (e.discountMode == DiscountMode.percent) {
-      set(2, r, TextCellValue('%'));
-      set(3, r, DoubleCellValue(e.discountValue / 100.0));
-      set(4, r, TextCellValue(s.discount), bold);
-      set(5, r++, FormulaCellValue('ROUND(${a1(5, subRow)}*${a1(3, discRow)}/100,2)'), money);
+    // ---------- заголовок таблицы
+    final headers = <int, String>{
+      cNo: s.colNo,
+      cName: s.colName,
+      cUnit: s.colUnit,
+      cQty: s.colQty,
+      cPart: s.colPart,
+      if (full) cServ: s.colService,
+      cSum: s.colSum,
+    };
+    headers.forEach((c, t) => sh.set(c, row, XCell.text(t, style: XStyle.header)));
+    sh.rowHeights[row] = 28;
+    row++;
+    final first = row;
+
+    // ---------- строки по комнатам
+    for (final room in d.rooms) {
+      for (var c = cNo; c <= cSum; c++) {
+        sh.set(c, row, XCell.text(c == cName ? room.name : '', style: XStyle.room));
+      }
+      row++;
+      final start = row;
+      for (final l in room.lines) {
+        final ln = l.line;
+        sh.set(cNo, row, XCell.num(l.no, style: XStyle.center));
+        sh.set(
+            cName,
+            row,
+            XCell.rich([
+              XRun(ln.name, bold: true),
+              if (ln.description.isNotEmpty) XRun('\n${ln.description}', size: 8.5, color: 'FF6B7785'),
+            ]));
+        sh.set(cUnit, row, XCell.text(ln.unit, style: XStyle.center));
+        sh.set(cQty, row, XCell.num(Qty.toDouble(ln.qtyMilli), style: XStyle.qty));
+        sh.set(cPart, row, XCell.num(Money.toMajor(ln.partPrice), style: XStyle.money));
+        if (full) sh.set(cServ, row, XCell.num(Money.toMajor(ln.servicePrice), style: XStyle.money));
+        // Скрытые помощники — ровно те же округления, что в приложении.
+        sh.set(hP, row, XCell.formula('ROUND(${r(cQty, row)}*${r(cPart, row)},2)', Money.toMajor(l.amounts.parts)));
+        sh.set(
+            hS,
+            row,
+            full
+                ? XCell.formula('ROUND(${r(cQty, row)}*${r(cServ, row)},2)', Money.toMajor(l.amounts.service))
+                : const XCell.num(0));
+        sh.set(hK, row, XCell.text(switch (ln.kind) { ItemKind.part => 'P', ItemKind.work => 'W', ItemKind.extra => 'E' }));
+        sh.set(cSum, row, XCell.formula('${r(hP, row)}+${r(hS, row)}', Money.toMajor(l.amounts.sum), style: XStyle.moneyBold));
+        sh.rowHeights[row] = ln.description.isEmpty ? 18 : 30;
+        row++;
+      }
+      sh.set(cName, row, XCell.text(s.roomTotal(room.name), style: XStyle.muted));
+      sh.set(cSum, row, XCell.formula('SUM(${r(cSum, start)}:${r(cSum, row - 1)})', Money.toMajor(room.total), style: XStyle.moneyBold));
+      row++;
+    }
+    final last = row - 1;
+    row++;
+
+    // ---------- итоги
+    final t = d.totals;
+    String rng(int c) => '${r(c, first)}:${r(c, last)}';
+    final labelCol = cSum - 2;
+    int put(String label, String formula, int cached, {int style = XStyle.moneyBold}) {
+      sh.set(labelCol, row, XCell.text(label, style: XStyle.bold));
+      sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');
+      sh.set(cSum, row, XCell.formula(formula, Money.toMajor(cached), style: style));
+      return row++;
+    }
+
+    final condStart = row;
+    final mRow = put(s.materials, 'SUMIF(${rng(hK)},"<>E",${rng(hP)})', t.materials);
+    final wRow = full ? put(s.work, 'SUMIF(${rng(hK)},"<>E",${rng(hS)})', t.work) : -1;
+    final eRow = put(s.extras, 'SUMIF(${rng(hK)},"E",${rng(cSum)})', t.extras);
+
+    int totalRow;
+    if (full) {
+      final dRow = row;
+      sh.set(labelCol, row, XCell.text(s.discount, style: XStyle.bold));
+      sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');
+      sh.set(cSum, row++, XCell.num(Money.toMajor(t.discount), style: XStyle.moneyBold));
+      totalRow = row;
+      sh.set(labelCol, row, XCell.text(s.totalToPay, style: XStyle.totalBox));
+      sh.set(cSum - 1, row, const XCell.text('', style: XStyle.totalBox));
+      sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');
+      sh.set(
+          cSum,
+          row++,
+          XCell.formula('${r(cSum, mRow)}+${r(cSum, wRow)}+${r(cSum, eRow)}-${r(cSum, dRow)}', Money.toMajor(t.total),
+              style: XStyle.totalBoxMoney));
+      sh.rowHeights[totalRow] = 24;
+      // Аванс: процент в отдельной ячейке — можно поменять в Excel.
+      final aRow = row;
+      sh.set(labelCol, row, XCell.text(s.advance, style: XStyle.bold));
+      sh.set(cSum - 1, row, XCell.num(t.advancePercent, style: XStyle.percent));
+      sh.set(cSum, row++, XCell.formula('ROUND(${r(cSum, totalRow)}*${r(cSum - 1, aRow)}/100,2)', Money.toMajor(t.advance),
+          style: XStyle.moneyBold));
+      sh.set(labelCol, row, XCell.text(s.remainder, style: XStyle.bold));
+      sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');
+      sh.set(cSum, row++, XCell.formula('${r(cSum, totalRow)}-${r(cSum, aRow)}', Money.toMajor(t.remainder),
+          style: XStyle.moneyBold));
     } else {
-      set(4, r, TextCellValue(s.discount), bold);
-      set(5, r++, DoubleCellValue(Money.toMajor(doc.totals.discount)), money);
+      totalRow = row;
+      sh.set(labelCol, row, XCell.text(s.totalParts, style: XStyle.totalBox));
+      sh.set(cSum - 1, row, const XCell.text('', style: XStyle.totalBox));
+      sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');
+      sh.set(cSum, row++, XCell.formula('${r(cSum, mRow)}+${r(cSum, eRow)}', Money.toMajor(t.total), style: XStyle.totalBoxMoney));
+      sh.rowHeights[totalRow] = 24;
+      sh.set(labelCol, row++, XCell.text(s.workNotIncluded, style: XStyle.muted));
     }
-    final totalRow = r;
-    set(4, r, TextCellValue(s.total), bold);
-    set(5, r++, FormulaCellValue('${a1(5, subRow)}-${a1(5, discRow)}'), moneyBold);
-    final advRow = r;
-    set(4, r, TextCellValue(s.advance), bold);
-    set(5, r++, DoubleCellValue(Money.toMajor(e.advanceDirams)), money);
-    set(4, r, TextCellValue(s.toPay), CellStyle(bold: true, fontSize: 13));
-    set(5, r++, FormulaCellValue('${a1(5, totalRow)}-${a1(5, advRow)}'),
-        CellStyle(bold: true, fontSize: 13, numberFormat: NumFormat.standard_4, horizontalAlign: HorizontalAlign.Right));
 
-    r += 2;
-    set(1, r, TextCellValue('${s.contractor}: ____________ ${pr.masterName}'));
-    set(4, r, TextCellValue('${s.customer}: ____________ ${e.clientName}'));
+    // ---------- условия (слева от итогов)
+    var cr = condStart;
+    sh.set(cName, cr++, XCell.text(s.conditions, style: XStyle.bold));
+    for (final c in [
+      s.condPrices(p.priceValidDays),
+      if (e.workTerm.trim().isNotEmpty) s.condTerm(e.workTerm.trim()),
+      if (full && p.warrantyMonths > 0) s.condWarranty(p.warrantyMonths),
+      s.condCurrency(p.currency),
+    ]) {
+      sh.set(cName, cr++, XCell.text(c));
+    }
+    row = (row > cr ? row : cr) + 2;
 
-    sh.setColumnWidth(0, 6);
-    sh.setColumnWidth(1, 48);
-    sh.setColumnWidth(2, 8);
-    sh.setColumnWidth(3, 10);
-    sh.setColumnWidth(4, 18);
-    sh.setColumnWidth(5, 16);
-    sh.setColumnWidth(6, 3);
+    // ---------- подписи
+    sh.set(cName, row, XCell.text('${s.master}: ____________ / ${s.signature}'));
+    sh.set(cPart, row++, XCell.text('${s.customer}: ____________ / ${s.signature}'));
+    if (p.footerText.trim().isNotEmpty) {
+      row++;
+      sh.set(cName, row, XCell.text(p.footerText, style: XStyle.muted));
+    }
 
-    final bytes = excel.encode();
-    if (bytes == null) throw StateError('Excel encode failed');
-    final dir = await getTemporaryDirectory();
-    final file = File(p.join(dir.path, '${doc.fileBaseName()}.xlsx'));
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    return XlsxWriter.build(sh);
   }
-
-  static String _kindCode(ItemKind k) => switch (k) {
-        ItemKind.material => 'M',
-        ItemKind.work => 'W',
-        ItemKind.expense => 'E',
-      };
-
-  static String _date(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 }

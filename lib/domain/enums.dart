@@ -1,12 +1,16 @@
-/// Статус сметы. Хранится в БД как текст (textEnum), поэтому
-/// переименовывать значения нельзя — только добавлять новые.
-enum EstimateStatus { draft, sent, approved, inWork, done, cancelled }
+/// Хранятся в БД текстом (textEnum): значения можно только добавлять.
 
-/// Вид позиции сметы.
-enum ItemKind { material, work, expense }
+/// черновик / отправлена / согласована / в работе / закрыта
+enum EstimateStatus { draft, sent, approved, inWork, closed }
 
-/// Тип справочника для категорий.
-enum CategoryKind { part, work }
+/// Тип позиции каталога и строки сметы.
+enum ItemKind { part, work, extra }
 
-/// Тип скидки сметы.
-enum DiscountMode { none, percent, amount }
+/// Вид документа.
+enum DocKind {
+  /// «Детали + услуги» — с оплатой работы.
+  full,
+
+  /// «Только детали» — цена услуги = 0, без аванса.
+  partsOnly,
+}

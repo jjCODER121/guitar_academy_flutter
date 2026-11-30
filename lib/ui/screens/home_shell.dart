@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../state/providers.dart';
 
-/// Нижнее меню из 4 крупных вкладок.
 class HomeShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
   const HomeShell({super.key, required this.shell});
@@ -20,8 +19,8 @@ class HomeShell extends ConsumerWidget {
         destinations: [
           NavigationDestination(icon: const Icon(Icons.description_outlined), selectedIcon: const Icon(Icons.description), label: s.estimates),
           NavigationDestination(icon: const Icon(Icons.inventory_2_outlined), selectedIcon: const Icon(Icons.inventory_2), label: s.catalog),
-          NavigationDestination(icon: const Icon(Icons.handyman_outlined), selectedIcon: const Icon(Icons.handyman), label: s.works),
-          NavigationDestination(icon: const Icon(Icons.more_horiz), label: s.more),
+          NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: s.clients),
+          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: s.profile),
         ],
       ),
     );

@@ -25,6 +25,14 @@ class MediaStore {
     return name;
   }
 
+  /// Сохраняет байты (например, обрезанный логотип) и возвращает имя файла.
+  Future<String> writeBytes(List<int> bytes, {String prefix = 'img', String ext = '.png'}) async {
+    final d = await dir();
+    final name = '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext';
+    await File(p.join(d.path, name)).writeAsBytes(bytes, flush: true);
+    return name;
+  }
+
   Future<File?> file(String? name) async {
     if (name == null || name.isEmpty) return null;
     final f = File(p.join((await dir()).path, name));

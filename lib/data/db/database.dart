@@ -10,22 +10,9 @@ export 'tables.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [
-  Profiles,
-  Categories,
-  Parts,
-  Works,
-  WorkLinks,
-  Clients,
-  Estimates,
-  Rooms,
-  EstimateItems,
-])
+@DriftDatabase(tables: [Profiles, Categories, CatalogItems, Clients, Estimates, Rooms, EstimateLines])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'smeta_master'));
-
-  /// Для тестов: in-memory БД.
-  AppDatabase.forTesting(super.executor);
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'smeta_master_v2'));
 
   @override
   int get schemaVersion => 1;
@@ -34,36 +21,17 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
-          await customStatement('CREATE INDEX idx_items_estimate ON estimate_items (estimate_id)');
+          await customStatement('CREATE INDEX idx_lines_estimate ON estimate_lines (estimate_id)');
           await customStatement('CREATE INDEX idx_rooms_estimate ON rooms (estimate_id)');
-          await customStatement('CREATE INDEX idx_links_part ON work_links (part_id)');
-          await customStatement('CREATE INDEX idx_links_cat ON work_links (part_category_id)');
           await Seeder(this).seedAll();
-        },
-        onUpgrade: (m, from, to) async {
-          // Будущие миграции: if (from < 2) { await m.addColumn(...); }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
-          // Профиль должен существовать всегда.
-          await into(profiles).insert(
-            const ProfilesCompanion(id: Value(1)),
-            mode: InsertMode.insertOrIgnore,
-          );
+          await into(profiles).insert(const ProfilesCompanion(id: Value(1)), mode: InsertMode.insertOrIgnore);
         },
       );
 
-  /// Список всех таблиц в порядке, безопасном для вставки (родители раньше детей).
-  /// Используется резервным копированием.
-  List<TableInfo<Table, dynamic>> get tablesInInsertOrder => [
-        profiles,
-        categories,
-        parts,
-        works,
-        workLinks,
-        clients,
-        estimates,
-        rooms,
-        estimateItems,
-      ];
+  /// Таблицы в порядке, безопасном для вставки (родители раньше детей).
+  List<TableInfo<Table, dynamic>> get tablesInInsertOrder =>
+      [profiles, categories, catalogItems, clients, estimates, rooms, estimateLines];
 }

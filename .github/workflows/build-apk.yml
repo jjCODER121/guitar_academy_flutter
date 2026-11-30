@@ -29,6 +29,10 @@ jobs:
           flutter create --no-pub . --org tj.smeta --project-name smeta_master --platforms=android
           sed -i 's/android:label="smeta_master"/android:label="Смета-мастер"/' android/app/src/main/AndroidManifest.xml
           rm -f test/widget_test.dart
+          # Android 8+ (minSdk 26)
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
+          grep -n "minSdk" android/app/build.gradle.kts
+          cat android/app/src/main/kotlin/tj/smeta/smeta_master/MainActivity.kt | head -5
 
       - name: Dependencies and code generation
         run: |
@@ -42,7 +46,9 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Tests
-        run: flutter test
+        run: |
+          flutter test
+          cp -r build/samples /tmp/samples
 
       - name: Build APK
         run: flutter build apk --release
@@ -65,9 +71,10 @@ jobs:
       - name: Push APK to branch smeta-apk
         run: |
           mkdir /tmp/apkrepo && cp smeta-master.apk /tmp/apkrepo/
+          cp -r /tmp/samples /tmp/apkrepo/samples || true
           cd /tmp/apkrepo
           git init -q -b smeta-apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add smeta-master.apk && git commit -qm "APK ${GITHUB_SHA::7}"
+          git add -A && git commit -qm "APK ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" smeta-apk
