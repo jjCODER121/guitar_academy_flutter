@@ -292,7 +292,7 @@ class _ItemCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Thumb(
+            PhotoBox(
               path: photo,
               size: 56,
               icon: isWork ? Icons.handyman_outlined : (i.kind == ItemKind.extra ? Icons.local_taxi_outlined : Icons.plumbing),

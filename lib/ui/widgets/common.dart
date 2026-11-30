@@ -25,14 +25,14 @@ class StatusPill extends StatelessWidget {
 }
 
 /// Картинка из хранилища (логотип, фото детали) или иконка-заглушка.
-class Thumb extends StatelessWidget {
+class PhotoBox extends StatelessWidget {
   final String? path;
   final double size;
   final IconData icon;
   final bool circle;
   final Color? bg;
   final Color? iconColor;
-  const Thumb({super.key, this.path, this.size = 56, this.icon = Icons.plumbing, this.circle = false, this.bg, this.iconColor});
+  const PhotoBox({super.key, this.path, this.size = 56, this.icon = Icons.plumbing, this.circle = false, this.bg, this.iconColor});
 
   @override
   Widget build(BuildContext context) {

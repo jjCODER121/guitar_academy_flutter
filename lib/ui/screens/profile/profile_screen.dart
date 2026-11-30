@@ -191,7 +191,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               // ---------- логотип
               SectionCard(children: [
                 Row(children: [
-                  Thumb(path: logo, size: 96, icon: Icons.add_photo_alternate_outlined, bg: c.chipBg),
+                  PhotoBox(path: logo, size: 96, icon: Icons.add_photo_alternate_outlined, bg: c.chipBg),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -304,7 +304,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         padding: const EdgeInsets.only(bottom: 8),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: navy, width: 2))),
         child: Row(children: [
-          if (logo != null) ...[Thumb(path: logo, size: 52, bg: Colors.white), const SizedBox(width: 10)],
+          if (logo != null) ...[PhotoBox(path: logo, size: 52, bg: Colors.white), const SizedBox(width: 10)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_company.text.isEmpty ? '—' : _company.text,

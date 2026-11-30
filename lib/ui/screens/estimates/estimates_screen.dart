@@ -78,7 +78,7 @@ class _EstimatesScreenState extends ConsumerState<EstimatesScreen> {
           padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 16, 12, 18),
           child: Column(children: [
             Row(children: [
-              Thumb(path: media.pathSync(profile?.logoFile), size: 44, circle: true, icon: Icons.plumbing, bg: Colors.white),
+              PhotoBox(path: media.pathSync(profile?.logoFile), size: 44, circle: true, icon: Icons.plumbing, bg: Colors.white),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

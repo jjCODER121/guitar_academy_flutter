@@ -200,7 +200,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
           child: Row(children: [
-            Thumb(path: photo, size: 40, icon: Icons.plumbing),
+            PhotoBox(path: photo, size: 40, icon: Icons.plumbing),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

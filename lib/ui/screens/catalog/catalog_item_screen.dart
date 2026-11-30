@@ -154,7 +154,7 @@ class _CatalogItemScreenState extends ConsumerState<CatalogItemScreen> {
                 ),
                 const SizedBox(height: 14),
                 Row(children: [
-                  Thumb(path: media.pathSync(_photo), size: 88, icon: Icons.add_a_photo_outlined),
+                  PhotoBox(path: media.pathSync(_photo), size: 88, icon: Icons.add_a_photo_outlined),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

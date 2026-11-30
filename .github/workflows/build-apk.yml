@@ -32,7 +32,7 @@ jobs:
           # Android 8+ (minSdk 26)
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
           grep -n "minSdk" android/app/build.gradle.kts
-          cat android/app/src/main/kotlin/tj/smeta/smeta_master/MainActivity.kt | head -5
+          grep -c "smeta/downloads" android/app/src/main/kotlin/tj/smeta/smeta_master/MainActivity.kt
 
       - name: Dependencies and code generation
         run: |
