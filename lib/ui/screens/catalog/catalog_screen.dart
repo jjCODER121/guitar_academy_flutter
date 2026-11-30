@@ -9,6 +9,7 @@ import '../../../core/search/fuzzy_search.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
 import '../../../data/db/database.dart';
+import '../../../domain/enums.dart';
 import '../../../services/catalog_excel.dart';
 import '../../../services/file_services.dart';
 import '../../../state/providers.dart';
@@ -210,10 +211,12 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               ]),
             ),
             price(i.partPrice, c.partText, () => _editPrice(s, i, service: false)),
-            price(i.servicePrice, c.serviceText, () => _editPrice(s, i, service: true)),
+            i.kind == ItemKind.extra
+                ? SizedBox(width: _w, child: Text('—', textAlign: TextAlign.right, style: TextStyle(color: c.muted)))
+                : price(i.servicePrice, c.serviceText, () => _editPrice(s, i, service: true)),
             SizedBox(
               width: _w + 6,
-              child: Text(Money.format(i.partPrice + i.servicePrice),
+              child: Text(Money.format(i.partPrice + (i.kind == ItemKind.extra ? 0 : i.servicePrice)),
                   textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
             ),
           ]),

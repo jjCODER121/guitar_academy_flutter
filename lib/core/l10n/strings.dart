@@ -202,6 +202,8 @@ class S {
   String get master => _t('master');
   String get signature => _t('signature');
   String get fileWord => _t('fileWord');
+  String get continued => _t('continued');
+  String get extrasSection => _t('extrasSection');
 
   static String _plural(int n, String one, String few, String many) {
     final m10 = n % 10, m100 = n % 100;
@@ -378,6 +380,8 @@ const _ru = <String, String>{
   'master': 'Мастер',
   'signature': 'подпись',
   'fileWord': 'Смета',
+  'continued': 'продолжение',
+  'extrasSection': 'Дополнительные расходы',
 };
 
 const _tg = <String, String>{
@@ -545,4 +549,6 @@ const _tg = <String, String>{
   'master': 'Устод',
   'signature': 'имзо',
   'fileWord': 'Смета',
+  'continued': 'идома',
+  'extrasSection': 'Хароҷоти иловагӣ',
 };

@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../core/utils/money.dart';
+import '../domain/enums.dart';
 import 'document_data.dart';
 
 /// PDF A4 по образцу: шапка с логотипом слева, блок заказчика,
@@ -28,12 +29,17 @@ class PdfBuilder {
     return _theme!;
   }
 
-  static Future<Uint8List> build(DocumentData d) async {
+  static Future<Uint8List> build(DocumentData d) async => (await buildWithReport(d)).bytes;
+
+  /// Сборка PDF с отчётом о разбивке по страницам (для тестов).
+  static Future<PdfReport> buildWithReport(DocumentData d) async {
     final theme = await _loadTheme();
     final semi = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter_600SemiBold.ttf'));
     final extra = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter_800ExtraBold.ttf'));
     final doc = pw.Document(title: '${d.s.pdfTitle(d.kind)} № ${d.estimate.number}', author: d.profile.company);
     final logo = d.logo == null ? null : pw.MemoryImage(d.logo!);
+    final flow = _Flow();
+    final t = _TableKit(d, semi);
 
     doc.addPage(pw.MultiPage(
       pageTheme: pw.PageTheme(
@@ -43,6 +49,18 @@ class PdfBuilder {
         // Непрозрачный белый фон: иначе в просмотре и тёмной теме страница «темнеет».
         buildBackground: (ctx) => pw.FullPage(ignoreMargins: true, child: pw.Container(color: PdfColors.white)),
       ),
+      // Шапка страницы строится в момент создания новой страницы — ровно тогда,
+      // когда очередной блок таблицы не поместился. Если таблица продолжается,
+      // повторяем заголовок колонок, а если продолжается комната — «Комната (продолжение)».
+      header: (ctx) {
+        final p = ctx.pageNumber;
+        final h = flow.headers.putIfAbsent(p, () => p == 1 ? const _PageHead(false, null) : flow.headForNewPage());
+        if (!h.table) return pw.SizedBox();
+        return pw.Column(children: [
+          t.table([t.headRow()]),
+          if (h.continuedRoom != null) t.table([t.roomRow('${h.continuedRoom} (${d.s.continued})')]),
+        ]);
+      },
       footer: (ctx) => pw.Column(children: [
         if (d.profile.footerText.trim().isNotEmpty && ctx.pageNumber == ctx.pagesCount)
           pw.Text(d.profile.footerText, style: const pw.TextStyle(fontSize: 7.5, color: grey), textAlign: pw.TextAlign.center),
@@ -57,14 +75,26 @@ class PdfBuilder {
         pw.SizedBox(height: 10),
         _customer(d),
         pw.SizedBox(height: 10),
-        _table(d, semi),
-        pw.SizedBox(height: 12),
-        _bottom(d, extra),
-        pw.SizedBox(height: 22),
-        _signatures(d),
+        ..._tableUnits(d, t, flow),
+        // Отступы — внутри блоков, чтобы пустой отступ не открывал страницу.
+        _Unit(
+          flow: flow,
+          info: const _UnitInfo(_UnitKind.totals, null),
+          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 12), child: _bottom(d, extra)),
+        ),
+        _Unit(
+          flow: flow,
+          info: const _UnitInfo(_UnitKind.signatures, null),
+          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 22), child: _signatures(d)),
+        ),
       ],
     ));
-    return doc.save();
+    final bytes = await doc.save();
+    return PdfReport(
+      bytes,
+      [for (final u in flow.units) (page: u.page, kind: u.info.kind.name, room: u.info.room, lines: u.info.lines)],
+      {for (final e in flow.headers.entries) if (e.value.continuedRoom != null) e.key: e.value.continuedRoom!},
+    );
   }
 
   // ---------------------------------------------------------------- шапка
@@ -136,101 +166,36 @@ class PdfBuilder {
   }
 
   // ---------------------------------------------------------------- таблица
-  static pw.Widget _table(DocumentData d, pw.Font semi) {
-    final s = d.s;
-    final full = d.full;
-    final head = pw.TextStyle(font: semi, fontSize: 7.5, color: PdfColors.white);
-    const cell = pw.TextStyle(fontSize: 8, color: text);
-
-    pw.Widget c(String t, {pw.TextStyle? st, pw.Alignment a = pw.Alignment.centerLeft}) => pw.Container(
-          alignment: a,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
-          child: pw.Text(t, style: st ?? cell),
-        );
-    const r = pw.Alignment.centerRight;
-    const ctr = pw.Alignment.center;
-    final cols = full ? 7 : 6;
-    List<pw.Widget> blanks(int n) => List.generate(n, (_) => pw.SizedBox());
-
-    final rows = <pw.TableRow>[
-      pw.TableRow(
-        repeat: true,
-        decoration: const pw.BoxDecoration(color: navy),
-        children: [
-          c(s.colNo, st: head),
-          c(s.colName, st: head),
-          c(s.colUnit, st: head, a: ctr),
-          c(s.colQty, st: head, a: ctr),
-          c(s.colPart, st: head, a: r),
-          if (full) c(s.colService, st: head, a: r),
-          c(s.colSum, st: head, a: r),
-        ],
-      ),
-    ];
-
+  /// Таблица собирается из неразрывных блоков:
+  /// * заголовок комнаты + первые 2 позиции (заголовок не остаётся внизу страницы один);
+  /// * последняя позиция + «Итого: комната» (итог не уходит на новую страницу один);
+  /// * остальные позиции — по одной.
+  /// Первый блок вместе с заголовком колонок.
+  static List<pw.Widget> _tableUnits(DocumentData d, _TableKit t, _Flow flow) {
+    final units = <pw.Widget>[];
+    var first = true;
     for (final room in d.rooms) {
-      rows.add(pw.TableRow(
-        decoration: const pw.BoxDecoration(color: roomBg),
-        children: [
-          pw.SizedBox(),
-          c(room.name, st: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navy)),
-          ...blanks(cols - 2),
-        ],
-      ));
-      for (final l in room.lines) {
-        final ln = l.line;
-        rows.add(pw.TableRow(
-          decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: line, width: 0.6))),
-          verticalAlignment: pw.TableCellVerticalAlignment.middle,
-          children: [
-            c('${l.no}'),
-            pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                pw.Text(ln.name, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: text)),
-                if (ln.description.isNotEmpty) pw.Text(ln.description, style: const pw.TextStyle(fontSize: 7, color: grey)),
-              ]),
-            ),
-            c(ln.unit, a: ctr),
-            c(Qty.format(ln.qtyMilli), a: ctr),
-            c(ln.partPrice == 0 ? '—' : Money.format(ln.partPrice), a: r),
-            if (full) c(ln.servicePrice == 0 ? '—' : Money.format(ln.servicePrice), a: r),
-            c(Money.format(l.amounts.sum), st: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: text), a: r),
-          ],
-        ));
+      final rows = room.lines.map(t.lineRow).toList();
+      final total = t.totalRow(room);
+      final n = rows.length;
+      // Сколько позиций идёт вместе с заголовком и сколько — вместе с итогом.
+      final head = n <= 3 ? (n <= 2 ? n : 2) : 2;
+      final startGroup = <pw.TableRow>[
+        if (first) t.headRow(),
+        t.roomRow(room.name),
+        ...rows.take(head),
+        if (n <= 2) total,
+      ];
+      units.add(_Unit(flow: flow, info: _UnitInfo(_UnitKind.roomStart, room.name, head), child: t.table(startGroup)));
+      first = false;
+      if (n > 2) {
+        for (var i = head; i < n - 1; i++) {
+          units.add(_Unit(flow: flow, info: _UnitInfo(_UnitKind.line, room.name, 1), child: t.table([rows[i]])));
+        }
+        units.add(_Unit(flow: flow, info: _UnitInfo(_UnitKind.roomEnd, room.name, 1), child: t.table([rows[n - 1], total])));
       }
-      rows.add(pw.TableRow(
-        decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: line, width: 0.6))),
-        children: [
-          pw.SizedBox(),
-          c(s.roomTotal(room.name), st: pw.TextStyle(font: semi, fontSize: 8, color: grey)),
-          ...blanks(cols - 3),
-          c(Money.format(room.total), st: pw.TextStyle(font: semi, fontSize: 8, color: grey), a: r),
-        ],
-      ));
     }
-
-    return pw.Table(
-      columnWidths: full
-          ? const {
-              0: pw.FixedColumnWidth(22),
-              1: pw.FlexColumnWidth(),
-              2: pw.FixedColumnWidth(36),
-              3: pw.FixedColumnWidth(40),
-              4: pw.FixedColumnWidth(52),
-              5: pw.FixedColumnWidth(52),
-              6: pw.FixedColumnWidth(56),
-            }
-          : const {
-              0: pw.FixedColumnWidth(22),
-              1: pw.FlexColumnWidth(),
-              2: pw.FixedColumnWidth(40),
-              3: pw.FixedColumnWidth(44),
-              4: pw.FixedColumnWidth(62),
-              5: pw.FixedColumnWidth(66),
-            },
-      children: rows,
-    );
+    return units;
   }
 
   // ---------------------------------------------------------------- условия и итоги
@@ -312,4 +277,191 @@ class PdfBuilder {
         );
     return pw.Row(children: [sign(s.master), sign(s.customer)]);
   }
+}
+
+// ================================================================ разбивка по страницам
+
+/// Отчёт о разбивке: на какой странице оказался каждый блок таблицы
+/// и на каких страницах повторён заголовок «(продолжение)».
+class PdfReport {
+  final Uint8List bytes;
+  final List<({int page, String kind, String? room, int lines})> units;
+  final Map<int, String> continued;
+  const PdfReport(this.bytes, this.units, this.continued);
+}
+
+enum _UnitKind { roomStart, line, roomEnd, totals, signatures }
+
+class _UnitInfo {
+  final _UnitKind kind;
+  final String? room;
+  final int lines; // сколько позиций внутри блока
+  const _UnitInfo(this.kind, this.room, [this.lines = 0]);
+  bool get inTable => kind == _UnitKind.roomStart || kind == _UnitKind.line || kind == _UnitKind.roomEnd;
+}
+
+class _PageHead {
+  final bool table; // повторить заголовок колонок
+  final String? continuedRoom; // «Комната (продолжение)»
+  const _PageHead(this.table, this.continuedRoom);
+}
+
+class _PlacedUnit {
+  final _UnitInfo info;
+  int page = 0;
+  _PlacedUnit(this.info);
+}
+
+/// Общее состояние раскладки: какой блок сейчас размещается.
+class _Flow {
+  final headers = <int, _PageHead>{};
+  final units = <_PlacedUnit>[];
+  _UnitInfo? current;
+
+  _PageHead headForNewPage() {
+    final c = current;
+    if (c == null || !c.inTable) return const _PageHead(false, null);
+    return _PageHead(true, c.kind == _UnitKind.roomStart ? null : c.room);
+  }
+}
+
+/// Неразрывный блок: целиком на странице или целиком на следующей.
+/// При раскладке сообщает [_Flow], какой блок размещается и на какой странице.
+class _Unit extends pw.SingleChildWidget {
+  _Unit({required this.flow, required _UnitInfo info, required pw.Widget child})
+      : placed = _PlacedUnit(info),
+        super(child: child) {
+    flow.units.add(placed);
+  }
+
+  final _Flow flow;
+  final _PlacedUnit placed;
+
+  @override
+  bool get canSpan => false;
+
+  @override
+  bool get hasMoreWidgets => false;
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    flow.current = placed.info;
+    placed.page = context.pageNumber; // последняя раскладка = итоговая страница
+    super.layout(context, constraints, parentUsesSize: parentUsesSize);
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    paintChild(context);
+  }
+}
+
+/// Строки таблицы с одинаковыми колонками — блоки складываются в одну таблицу.
+class _TableKit {
+  final DocumentData d;
+  final pw.Font semi;
+  _TableKit(this.d, this.semi);
+
+  static const navy = PdfBuilder.navy;
+  static const grey = PdfBuilder.grey;
+  static const text = PdfBuilder.text;
+  static const lineColor = PdfBuilder.line;
+
+  bool get full => d.full;
+  int get cols => full ? 7 : 6;
+  static const cell = pw.TextStyle(fontSize: 8, color: text);
+  static const r = pw.Alignment.centerRight;
+  static const ctr = pw.Alignment.center;
+
+  pw.Widget c(String t, {pw.TextStyle? st, pw.Alignment a = pw.Alignment.centerLeft}) => pw.Container(
+        alignment: a,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
+        child: pw.Text(t, style: st ?? cell),
+      );
+
+  List<pw.Widget> blanks(int n) => List.generate(n, (_) => pw.SizedBox());
+
+  pw.Widget table(List<pw.TableRow> rows) => pw.Table(
+        columnWidths: full
+            ? const {
+                0: pw.FixedColumnWidth(22),
+                1: pw.FlexColumnWidth(),
+                2: pw.FixedColumnWidth(36),
+                3: pw.FixedColumnWidth(40),
+                4: pw.FixedColumnWidth(52),
+                5: pw.FixedColumnWidth(52),
+                6: pw.FixedColumnWidth(56),
+              }
+            : const {
+                0: pw.FixedColumnWidth(22),
+                1: pw.FlexColumnWidth(),
+                2: pw.FixedColumnWidth(40),
+                3: pw.FixedColumnWidth(44),
+                4: pw.FixedColumnWidth(62),
+                5: pw.FixedColumnWidth(66),
+              },
+        children: rows,
+      );
+
+  pw.TableRow headRow() {
+    final s = d.s;
+    final head = pw.TextStyle(font: semi, fontSize: 7.5, color: PdfColors.white);
+    return pw.TableRow(
+      decoration: const pw.BoxDecoration(color: navy),
+      children: [
+        c(s.colNo, st: head),
+        c(s.colName, st: head),
+        c(s.colUnit, st: head, a: ctr),
+        c(s.colQty, st: head, a: ctr),
+        c(s.colPart, st: head, a: r),
+        if (full) c(s.colService, st: head, a: r),
+        c(s.colSum, st: head, a: r),
+      ],
+    );
+  }
+
+  pw.TableRow roomRow(String name) => pw.TableRow(
+        decoration: const pw.BoxDecoration(color: PdfBuilder.roomBg),
+        children: [
+          pw.SizedBox(),
+          c(name, st: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navy)),
+          ...blanks(cols - 2),
+        ],
+      );
+
+  pw.TableRow lineRow(DocLine l) {
+    final ln = l.line;
+    // У доп. расходов цены услуги нет.
+    final service = ln.kind == ItemKind.extra ? 0 : ln.servicePrice;
+    return pw.TableRow(
+      decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: lineColor, width: 0.6))),
+      verticalAlignment: pw.TableCellVerticalAlignment.middle,
+      children: [
+        c('${l.no}'),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.6),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text(ln.name, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: text)),
+            if (ln.description.isNotEmpty) pw.Text(ln.description, style: const pw.TextStyle(fontSize: 7, color: grey)),
+          ]),
+        ),
+        c(ln.unit, a: ctr),
+        c(Qty.format(ln.qtyMilli), a: ctr),
+        c(ln.partPrice == 0 ? '—' : Money.format(ln.partPrice), a: r),
+        if (full) c(service == 0 ? '—' : Money.format(service), a: r),
+        c(Money.format(l.amounts.sum), st: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: text), a: r),
+      ],
+    );
+  }
+
+  pw.TableRow totalRow(DocRoom room) => pw.TableRow(
+        decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: lineColor, width: 0.6))),
+        children: [
+          pw.SizedBox(),
+          c(d.s.roomTotal(room.name), st: pw.TextStyle(font: semi, fontSize: 8, color: grey)),
+          ...blanks(cols - 3),
+          c(Money.format(room.total), st: pw.TextStyle(font: semi, fontSize: 8, color: grey), a: r),
+        ],
+      );
 }

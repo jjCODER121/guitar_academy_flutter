@@ -19,7 +19,10 @@ import '../../widgets/dialogs.dart';
 class AddLineScreen extends ConsumerStatefulWidget {
   final int estimateId;
   final int roomId;
-  const AddLineScreen({super.key, required this.estimateId, required this.roomId});
+
+  /// true — открыт из раздела «Доп. расходы»: только такси, доставка, расходники.
+  final bool onlyExtras;
+  const AddLineScreen({super.key, required this.estimateId, required this.roomId, this.onlyExtras = false});
 
   @override
   ConsumerState<AddLineScreen> createState() => _AddLineScreenState();
@@ -49,13 +52,13 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
       _sel = i;
       _qty = 1000;
       _part.text = Money.toInput(i.partPrice);
-      _service.text = Money.toInput(i.servicePrice);
+      _service.text = i.kind == ItemKind.extra ? '0' : Money.toInput(i.servicePrice);
     });
   }
 
   int get _step => (_sel?.unit == 'м' || _sel?.unit == 'м²') ? 500 : 1000;
   int get _partV => Money.parse(_part.text) ?? 0;
-  int get _serviceV => Money.parse(_service.text) ?? 0;
+  int get _serviceV => _sel?.kind == ItemKind.extra ? 0 : (Money.parse(_service.text) ?? 0);
 
   Future<void> _add() async {
     final i = _sel;
@@ -77,7 +80,7 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _OwnItemSheet(initialName: _q, categoryId: _cat),
+      builder: (_) => _OwnItemSheet(initialName: _q, categoryId: _cat, extra: widget.onlyExtras),
     );
     if (item != null) _select(item);
   }
@@ -90,12 +93,15 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
     final items = ref.watch(catalogProvider).valueOrNull ?? const <CatalogItem>[];
     final cats = ref.watch(categoriesProvider).valueOrNull ?? const <CatalogCategory>[];
     final rooms = ref.watch(roomsProvider(widget.estimateId)).valueOrNull ?? const <Room>[];
-    final roomName = rooms.where((r) => r.id == widget.roomId).firstOrNull?.name ?? '';
+    final roomName = widget.onlyExtras ? s.extras : (rooms.where((r) => r.id == widget.roomId).firstOrNull?.name ?? '');
     final media = ref.watch(mediaProvider);
     final cur = ref.watch(profileProvider).valueOrNull?.currencyShort ?? 'сом.';
     final catName = {for (final x in cats) x.id: x.title(s)};
 
-    var list = items.where((i) => _cat == null || i.categoryId == _cat).toList();
+    // Детали и работы — в комнаты, доп. расходы — только в свой раздел.
+    final pool = items.where((i) => widget.onlyExtras ? i.kind == ItemKind.extra : i.kind != ItemKind.extra).toList();
+    final poolCats = pool.map((i) => i.categoryId).toSet();
+    var list = pool.where((i) => _cat == null || i.categoryId == _cat).toList();
     if (_q.trim().isNotEmpty) {
       list = FuzzySearch<CatalogItem>([
         for (final i in list)
@@ -149,7 +155,8 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(left: 8), children: [
                 _chip(s.all, _cat == null, () => setState(() => _cat = null)),
-                for (final x in cats) _chip(x.title(s), _cat == x.id, () => setState(() => _cat = x.id)),
+                for (final x in cats.where((x) => poolCats.contains(x.id)))
+                  _chip(x.title(s), _cat == x.id, () => setState(() => _cat = x.id)),
               ]),
             ),
           ]),
@@ -230,7 +237,8 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
               child: NumberField(
                   controller: _part, label: '${s.partPrice}, $cur', labelColor: c.partText, onChanged: (_) => setState(() {})),
             ),
-            const SizedBox(width: 10),
+            if (i.kind != ItemKind.extra) const SizedBox(width: 10),
+            if (i.kind != ItemKind.extra)
             Expanded(
               child: NumberField(
                   controller: _service,
@@ -326,7 +334,8 @@ class _ItemCard extends StatelessWidget {
 class _OwnItemSheet extends ConsumerStatefulWidget {
   final String initialName;
   final int? categoryId;
-  const _OwnItemSheet({required this.initialName, required this.categoryId});
+  final bool extra;
+  const _OwnItemSheet({required this.initialName, required this.categoryId, this.extra = false});
 
   @override
   ConsumerState<_OwnItemSheet> createState() => _OwnItemSheetState();
@@ -338,12 +347,13 @@ class _OwnItemSheetState extends ConsumerState<_OwnItemSheet> {
   final _unit = TextEditingController(text: 'шт');
   final _part = TextEditingController();
   final _service = TextEditingController();
-  ItemKind _kind = ItemKind.part;
+  late ItemKind _kind = widget.extra ? ItemKind.extra : ItemKind.part;
 
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final c = AppColors.of(context);
+    final kinds = widget.extra ? const [ItemKind.extra] : const [ItemKind.part, ItemKind.work];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -352,7 +362,7 @@ class _OwnItemSheetState extends ConsumerState<_OwnItemSheet> {
           Text(s.createOwn, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           SegmentedButton<ItemKind>(
-            segments: [for (final k in ItemKind.values) ButtonSegment(value: k, label: Text(s.kind(k)))],
+            segments: [for (final k in kinds) ButtonSegment(value: k, label: Text(s.kind(k)))],
             selected: {_kind},
             showSelectedIcon: false,
             onSelectionChanged: (v) => setState(() => _kind = v.first),

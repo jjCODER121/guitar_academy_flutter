@@ -44,6 +44,7 @@ final appRouter = GoRouter(
           builder: (c, s) => AddLineScreen(
             estimateId: _id(s),
             roomId: int.parse(s.uri.queryParameters['room']!),
+            onlyExtras: s.uri.queryParameters['extras'] == '1',
           ),
         ),
         GoRoute(parentNavigatorKey: rootKey, path: 'totals', builder: (c, s) => TotalsScreen(estimateId: _id(s))),

@@ -12,6 +12,9 @@ class Money {
   /// Процент от суммы: [percent] — целые проценты (50 = 50 %).
   static int percent(int dirams, int percent) => _divRound(dirams * percent, 100);
 
+  /// Процент, округлённый до целых сомони (результат — в дирамах).
+  static int percentWhole(int dirams, int percent) => _divRound(dirams * percent, 100 * 100) * 100;
+
   static int _divRound(int value, int divisor) {
     final neg = value < 0;
     final v = value.abs();

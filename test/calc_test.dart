@@ -59,6 +59,21 @@ void main() {
       expect(sum, t.materials + t.work + t.extras);
     });
 
+    test('аванс округляется до целого сомони', () {
+      // 41 555 × 30 % = 12 466,50 → 12 467; остаток 29 088
+      final t = Calc.totals([part(1, 41555)], const CalcOptions(advancePercent: 30));
+      expect(t.advance, s(12467));
+      expect(t.remainder, s(29088));
+      expect(t.advance % 100, 0);
+    });
+
+    test('у доп. расхода цена услуги не учитывается', () {
+      const bad = CalcLine(kind: ItemKind.extra, qtyMilli: 1000, partPrice: 4000, servicePrice: 80000, isTaxi: true);
+      final t = Calc.totals([bad], const CalcOptions(advancePercent: 0));
+      expect(t.extras, s(40));
+      expect(t.work, 0);
+    });
+
     test('аванс 30 % и 0 %', () {
       final t30 = Calc.totals(sample, const CalcOptions(discount: 10000, advancePercent: 30));
       expect(t30.advance, s(1557));

@@ -14,6 +14,9 @@ import '../../widgets/dialogs.dart';
 import 'header_sheet.dart';
 import 'line_sheet.dart';
 
+/// Идентификатор вкладки «Доп. расходы».
+const extrasTabId = -1;
+
 /// Экран сметы: вкладки комнат, карточки строк, итог внизу.
 class EstimateScreen extends ConsumerWidget {
   final int estimateId;
@@ -36,9 +39,15 @@ class EstimateScreen extends ConsumerWidget {
 
     if (e == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
+    // Вкладка -1 — раздел «Доп. расходы»: собирается из всех строк этого типа и всегда последний.
     final sel = ref.watch(selectedRoomProvider(id));
-    final room = rooms.where((r) => r.id == sel).firstOrNull ?? rooms.firstOrNull;
-    final roomLines = room == null ? const <EstimateLine>[] : lines.where((l) => l.roomId == room.id).toList();
+    final extrasTab = sel == extrasTabId;
+    final room = extrasTab ? null : (rooms.where((r) => r.id == sel).firstOrNull ?? rooms.firstOrNull);
+    final extraLines = lines.where((l) => l.kind == ItemKind.extra).toList();
+    final roomLines = extrasTab
+        ? extraLines
+        : (room == null ? const <EstimateLine>[] : lines.where((l) => l.roomId == room.id && l.kind != ItemKind.extra).toList());
+    final addRoomId = room?.id ?? rooms.firstOrNull?.id;
     final sub = [e.clientName, e.address, formatDate(e.date)].where((x) => x.trim().isNotEmpty).join(' · ');
 
     return Scaffold(
@@ -78,11 +87,16 @@ class EstimateScreen extends ConsumerWidget {
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
                 for (final r in rooms)
                   _RoomTab(
-                    label: '${r.name} · ${lines.where((l) => l.roomId == r.id).length}',
-                    selected: r.id == room?.id,
+                    label: '${r.name} · ${lines.where((l) => l.roomId == r.id && l.kind != ItemKind.extra).length}',
+                    selected: !extrasTab && r.id == room?.id,
                     onTap: () => ref.read(selectedRoomProvider(id).notifier).state = r.id,
                     onLongPress: () => _roomMenu(context, ref, s, r),
                   ),
+                _RoomTab(
+                  label: '${s.extras} · ${extraLines.length}',
+                  selected: extrasTab,
+                  onTap: () => ref.read(selectedRoomProvider(id).notifier).state = extrasTab ? null : extrasTabId,
+                ),
                 _RoomTab(label: s.addRoom, selected: false, onTap: () => _addRoom(context, ref, s, rooms)),
               ]),
             ),
@@ -97,7 +111,7 @@ class EstimateScreen extends ConsumerWidget {
               if (e.docKind == DocKind.full) _legend(c.orange, s.legendService, c),
             ]),
             const SizedBox(height: 10),
-            if (roomLines.isEmpty && room != null)
+            if (roomLines.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Text(s.emptyRoom, textAlign: TextAlign.center, style: TextStyle(color: c.muted)),
@@ -106,7 +120,11 @@ class EstimateScreen extends ConsumerWidget {
               _LineCard(line: l, s: s, estimate: e),
               const SizedBox(height: 10),
             ],
-            if (room != null) _AddButton(label: s.addLine, onTap: () => context.push('/estimate/$id/add?room=${room.id}')),
+            if (addRoomId != null)
+              _AddButton(
+                label: s.addLine,
+                onTap: () => context.push('/estimate/$id/add?room=$addRoomId${extrasTab ? '&extras=1' : ''}'),
+              ),
           ]),
         ),
         // ---------- итог (всегда внизу)

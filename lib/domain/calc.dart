@@ -73,7 +73,9 @@ class Totals {
 /// * Сумма строки = кол-во × (цена детали + цена услуги); каждая часть
 ///   округляется до дирама отдельно, поэтому Материалы + Работа = Σ строк.
 /// * Материалы = Σ деталей; Работа = Σ услуг; Доп. расходы — строки вида extra.
-/// * «Детали + услуги»: Итого = М + Р + Д − Скидка; Аванс = Итого × %; Остаток = Итого − Аванс.
+/// * «Детали + услуги»: Итого = М + Р + Д − Скидка; Аванс = Итого × %, округлённый
+///   до целого сомони; Остаток = Итого − Аванс.
+/// * У доп. расходов цена услуги не учитывается.
 /// * «Только детали»: цена услуги = 0, строки-работы не выводятся,
 ///   Итого = М + Д, без скидки и аванса.
 /// * «Такси отдельной строкой» выключено: строки такси не входят в документ.
@@ -89,7 +91,9 @@ class Calc {
 
   static LineAmounts line(CalcLine l, CalcOptions o) {
     final parts = Money.mul(l.partPrice, l.qtyMilli);
-    final service = o.docKind == DocKind.full ? Money.mul(l.servicePrice, l.qtyMilli) : 0;
+    // У доп. расходов (такси, доставка, расходники) цены услуги нет.
+    final hasService = o.docKind == DocKind.full && l.kind != ItemKind.extra;
+    final service = hasService ? Money.mul(l.servicePrice, l.qtyMilli) : 0;
     return LineAmounts(parts, service);
   }
 
@@ -114,7 +118,8 @@ class Calc {
     final disc = o.discount.clamp(0, gross);
     final total = gross - disc;
     final pct = o.advancePercent.clamp(0, 100);
-    final adv = Money.percent(total, pct);
+    // Аванс — целые сомони; остаток = итого − аванс.
+    final adv = Money.percentWhole(total, pct);
     return Totals(
       materials: m,
       work: w,

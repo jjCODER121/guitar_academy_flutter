@@ -161,34 +161,33 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
           child: pages.when(
             loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
             error: (err, _) => Center(child: Text('$err', style: const TextStyle(color: Colors.white))),
-            data: (list) => Stack(children: [
-              PageView.builder(
-                itemCount: list.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (_, i) => InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 5,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Colors.white, // страница всегда белая
-                          boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
+            data: (list) => Column(children: [
+              // Номер страницы — над листом, не закрывает таблицу.
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(s.page(_page + 1, list.length),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              Expanded(
+                child: PageView.builder(
+                  itemCount: list.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (_, i) => InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 5,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Colors.white, // страница всегда белая
+                            boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
+                          ),
+                          child: Image.memory(list[i], fit: BoxFit.contain, gaplessPlayback: true),
                         ),
-                        child: Image.memory(list[i], fit: BoxFit.contain, gaplessPlayback: true),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                top: 20,
-                right: 20,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(10)),
-                  child: Text(s.page(_page + 1, list.length), style: const TextStyle(color: Colors.white, fontSize: 12.5)),
                 ),
               ),
             ]),

@@ -123,4 +123,59 @@ void main() {
       }
     }
   });
+
+  test('«Дополнительные расходы» — отдельный раздел, всегда последний', () {
+    final mixed = [
+      ...lines,
+      // такси лежит в «Ванной», деталь — в комнате с названием «Дополнительные расходы»
+      l(1, 'Доставка', '', 'рейс', 1, 60, 0, kind: ItemKind.extra),
+      l(3, 'Ванна акриловая', 'Triton', 'шт', 1, 2400, 350),
+    ];
+    final d = DocumentData.assemble(
+        profile: profile, estimate: est(DocKind.full), rooms: rooms, lines: mixed, kind: DocKind.full, logo: null, s: S.forCode('ru'));
+    expect(d.rooms.last.name, 'Дополнительные расходы');
+    expect(d.rooms.last.lines.every((x) => x.line.kind == ItemKind.extra), isTrue);
+    expect(d.rooms.last.total, d.totals.extras);
+    final roomWithBath = d.rooms.firstWhere((r) => r.lines.any((x) => x.line.name == 'Ванна акриловая'));
+    expect(roomWithBath, isNot(d.rooms.last));
+  });
+
+  test('разбивка: 26 позиций, 5 комнат — нет висячих заголовков, есть «(продолжение)»', () async {
+    final names = ['Ванная', 'Кухня', 'Туалет', 'Котельная', 'Двор'];
+    final rs = [for (var i = 0; i < 5; i++) Room(id: 10 + i, estimateId: 1, name: names[i], sort: i)];
+    var continuations = 0;
+    final out = Directory('build/samples')..createSync(recursive: true);
+    // Несколько вариантов длины, чтобы разрыв пришёлся в разные места комнат.
+    for (final total in [26, 28, 30, 33]) {
+      final ls = [
+        for (var i = 0; i < total; i++)
+          l(10 + (i * 5 ~/ total), 'Позиция ${i + 1}', 'описание позиции ${i + 1}', 'шт', 1 + i % 3, 50 + i, 20),
+      ];
+      final d = DocumentData.assemble(
+          profile: profile, estimate: est(DocKind.full), rooms: rs, lines: ls, kind: DocKind.full, logo: null, s: S.forCode('ru'));
+      final r = await PdfBuilder.buildWithReport(d);
+      if (total == 26) File('${out.path}/long_26.pdf').writeAsBytesSync(r.bytes);
+
+      // Заголовок комнаты всегда в одном блоке хотя бы с одной позицией,
+      // строка «Итого: комната» — вместе с последней позицией.
+      for (final u in r.units.where((u) => u.kind == 'roomStart' || u.kind == 'roomEnd')) {
+        expect(u.lines, greaterThan(0));
+      }
+      // Комната, перешедшая на новую страницу, начинается там с «(продолжение)».
+      for (final name in names) {
+        final pages = r.units.where((u) => u.room == name).map((u) => u.page).toSet().toList()..sort();
+        for (final p in pages.skip(1)) {
+          expect(r.continued[p], name, reason: '$total позиций: страница $p должна начинаться с «$name (продолжение)»');
+          continuations++;
+        }
+      }
+      // На странице с «(продолжение)» первым идёт блок этой же комнаты, а не новая комната.
+      for (final e in r.continued.entries) {
+        final first = r.units.firstWhere((u) => u.page == e.key);
+        expect(first.room, e.value);
+        expect(first.kind, isNot('roomStart'));
+      }
+    }
+    expect(continuations, greaterThan(0), reason: 'хотя бы в одном варианте комната должна переходить на новую страницу');
+  });
 }

@@ -258,6 +258,8 @@ class EstimatesRepo {
     required int servicePrice,
   }) =>
       db.transaction(() async {
+        // У доп. расходов цены услуги нет.
+        if (item.kind == ItemKind.extra) servicePrice = 0;
         final id = await db.into(db.estimateLines).insert(EstimateLinesCompanion.insert(
               estimateId: estimateId,
               roomId: roomId,

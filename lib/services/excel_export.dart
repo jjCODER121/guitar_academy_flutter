@@ -95,13 +95,13 @@ class ExcelExport {
         sh.set(cUnit, row, XCell.text(ln.unit, style: XStyle.center));
         sh.set(cQty, row, XCell.num(Qty.toDouble(ln.qtyMilli), style: XStyle.qty));
         sh.set(cPart, row, XCell.num(Money.toMajor(ln.partPrice), style: XStyle.money));
-        if (full) sh.set(cServ, row, XCell.num(Money.toMajor(ln.servicePrice), style: XStyle.money));
+        if (full) sh.set(cServ, row, XCell.num(Money.toMajor(ln.kind == ItemKind.extra ? 0 : ln.servicePrice), style: XStyle.money));
         // Скрытые помощники — ровно те же округления, что в приложении.
         sh.set(hP, row, XCell.formula('ROUND(${r(cQty, row)}*${r(cPart, row)},2)', Money.toMajor(l.amounts.parts)));
         sh.set(
             hS,
             row,
-            full
+            full && ln.kind != ItemKind.extra
                 ? XCell.formula('ROUND(${r(cQty, row)}*${r(cServ, row)},2)', Money.toMajor(l.amounts.service))
                 : const XCell.num(0));
         sh.set(hK, row, XCell.text(switch (ln.kind) { ItemKind.part => 'P', ItemKind.work => 'W', ItemKind.extra => 'E' }));
@@ -152,7 +152,7 @@ class ExcelExport {
       final aRow = row;
       sh.set(labelCol, row, XCell.text(s.advance, style: XStyle.bold));
       sh.set(cSum - 1, row, XCell.num(t.advancePercent, style: XStyle.percent));
-      sh.set(cSum, row++, XCell.formula('ROUND(${r(cSum, totalRow)}*${r(cSum - 1, aRow)}/100,2)', Money.toMajor(t.advance),
+      sh.set(cSum, row++, XCell.formula('ROUND(${r(cSum, totalRow)}*${r(cSum - 1, aRow)}/100,0)', Money.toMajor(t.advance),
           style: XStyle.moneyBold));
       sh.set(labelCol, row, XCell.text(s.remainder, style: XStyle.bold));
       sh.merges.add('${r(labelCol, row)}:${r(cSum - 1, row)}');

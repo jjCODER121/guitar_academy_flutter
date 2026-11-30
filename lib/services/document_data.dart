@@ -83,11 +83,16 @@ class DocumentData {
     final opt = optionsOf(estimate, kind: kind);
     var no = 0;
     final docRooms = <DocRoom>[];
+    bool visible(EstimateLine l) => Calc.isVisible(toCalc(l), opt);
     for (final r in rooms) {
-      final visible = lines.where((l) => l.roomId == r.id && Calc.isVisible(toCalc(l), opt));
-      final dl = [for (final l in visible) DocLine(++no, l, Calc.line(toCalc(l), opt))];
+      // Доп. расходы в комнатах не показываются — они собираются в свой раздел.
+      final rl = lines.where((l) => l.roomId == r.id && l.kind != ItemKind.extra && visible(l));
+      final dl = [for (final l in rl) DocLine(++no, l, Calc.line(toCalc(l), opt))];
       if (dl.isNotEmpty) docRooms.add(DocRoom(r.name, dl));
     }
+    // Раздел «Дополнительные расходы» — автоматически и всегда последним.
+    final extras = [for (final l in lines.where((l) => l.kind == ItemKind.extra && visible(l))) DocLine(++no, l, Calc.line(toCalc(l), opt))];
+    if (extras.isNotEmpty) docRooms.add(DocRoom(s.extrasSection, extras));
     return DocumentData(
       profile: profile,
       estimate: estimate,

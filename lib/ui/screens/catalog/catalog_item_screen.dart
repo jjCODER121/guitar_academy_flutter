@@ -88,7 +88,7 @@ class _CatalogItemScreenState extends ConsumerState<CatalogItemScreen> {
   Future<void> _save() async {
     final s = ref.read(stringsProvider);
     final part = Money.parse(_part.text);
-    final service = Money.parse(_service.text);
+    final service = _kind == ItemKind.extra ? 0 : Money.parse(_service.text);
     if (_name.text.trim().isEmpty) {
       setState(() => _err = s.required);
       return;
@@ -196,8 +196,9 @@ class _CatalogItemScreenState extends ConsumerState<CatalogItemScreen> {
                 SizedBox(width: 120, child: LabeledField(controller: _unit, label: '', onChanged: (_) => setState(() {}))),
                 Row(children: [
                   Expanded(child: NumberField(controller: _part, label: '${s.partPrice}, $cur', labelColor: c.partText)),
-                  const SizedBox(width: 10),
-                  Expanded(child: NumberField(controller: _service, label: '${s.servicePrice}, $cur', labelColor: c.serviceText)),
+                  if (_kind != ItemKind.extra) const SizedBox(width: 10),
+                  if (_kind != ItemKind.extra)
+                    Expanded(child: NumberField(controller: _service, label: '${s.servicePrice}, $cur', labelColor: c.serviceText)),
                 ]),
                 if (_date != null)
                   Padding(

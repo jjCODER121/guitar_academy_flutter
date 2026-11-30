@@ -6,6 +6,7 @@ import '../../../core/utils/autosave.dart';
 import '../../../core/utils/money.dart';
 import '../../../data/db/database.dart';
 import '../../../data/repositories/repos.dart';
+import '../../../domain/enums.dart';
 import '../../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
@@ -54,7 +55,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
 
   void _fields() {
     final p = Money.parse(_part.text);
-    final sv = Money.parse(_service.text);
+    final sv = _l.kind == ItemKind.extra ? 0 : Money.parse(_service.text);
     if (p == null || sv == null || _name.text.trim().isEmpty) return;
     _apply(_l.copyWith(
       name: _name.text.trim(),
@@ -82,7 +83,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
     final c = AppColors.of(context);
     final cur = ref.watch(profileProvider).valueOrNull?.currencyShort ?? 'сом.';
     final rooms = ref.watch(roomsProvider(_l.estimateId)).valueOrNull ?? const <Room>[];
-    final sum = Money.mul(_l.partPrice, _l.qtyMilli) + Money.mul(_l.servicePrice, _l.qtyMilli);
+    final sum = Money.mul(_l.partPrice, _l.qtyMilli) + (_l.kind == ItemKind.extra ? 0 : Money.mul(_l.servicePrice, _l.qtyMilli));
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -119,7 +120,8 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: NumberField(controller: _part, label: s.partPrice, labelColor: c.partText, suffix: cur, onChanged: (_) => _fields())),
-            const SizedBox(width: 10),
+            if (_l.kind != ItemKind.extra) const SizedBox(width: 10),
+            if (_l.kind != ItemKind.extra)
             Expanded(
                 child: NumberField(controller: _service, label: s.servicePrice, labelColor: c.serviceText, suffix: cur, onChanged: (_) => _fields())),
           ]),
@@ -127,7 +129,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
           Row(children: [
             SizedBox(width: 100, child: LabeledField(controller: _unit, label: s.unit, onChanged: (_) => _fields())),
             const SizedBox(width: 10),
-            if (rooms.length > 1)
+            if (rooms.length > 1 && _l.kind != ItemKind.extra)
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
