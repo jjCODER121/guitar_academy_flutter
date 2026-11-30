@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [smeta-master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android platform folder
+        run: |
+          flutter create . --org tj.smeta --project-name smeta_master --platforms=android
+          sed -i 's/android:label="smeta_master"/android:label="Смета-мастер"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Dependencies and code generation
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Tests
+        run: flutter test
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smeta-master-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
