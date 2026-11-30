@@ -85,7 +85,7 @@ class PdfBuilder {
         _Unit(
           flow: flow,
           info: const _UnitInfo(_UnitKind.signatures, null),
-          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 14), child: _signatures(d)),
+          child: pw.Padding(padding: const pw.EdgeInsets.only(top: 26), child: _signatures(d)),
         ),
       ],
     ));
@@ -272,7 +272,9 @@ class PdfBuilder {
     const signH = 42.0; // ≈ 15 мм
     const stampH = 68.0; // ≈ 24 мм
     final stamp = d.showStamp && d.stamp != null ? pw.MemoryImage(d.stamp!) : null;
-    final areaH = stamp != null ? stampH + 4 : (d.signMode == 'lines' && d.customerSign == null ? 26.0 : signH + 4);
+    // Высота поля над линией — под подпись (15 мм). Печать, как на бумаге,
+    // заходит на линию и выступает вверх в пустой отступ над блоком — текст не задевает.
+    final areaH = d.signMode == 'lines' && d.customerSign == null ? 26.0 : signH + 4;
     const label = pw.TextStyle(fontSize: 8.5, color: text);
     const hint = pw.TextStyle(fontSize: 7, color: grey);
 
@@ -287,7 +289,7 @@ class PdfBuilder {
                   child: pw.Container(
                     height: areaH,
                     decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: grey, width: 0.8))),
-                    child: pw.Stack(children: [
+                    child: pw.Stack(overflow: pw.Overflow.visible, children: [
                       if (sign != null)
                         pw.Positioned(
                           left: 4,
@@ -302,7 +304,7 @@ class PdfBuilder {
                       if (stampImg != null)
                         pw.Positioned(
                           right: 0,
-                          bottom: 1,
+                          bottom: -8,
                           child: pw.Container(
                             width: stampH,
                             height: stampH,
