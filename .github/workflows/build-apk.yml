@@ -50,7 +50,7 @@ jobs:
           flutter test
           cp -r build/samples /tmp/samples
 
-      - name: Build APK and Windows
+      - name: Build APK
         run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
@@ -99,6 +99,9 @@ jobs:
           sed -i 's/Win32Window::Size size(1280, 720);/Win32Window::Size size(560, 980);/' windows/runner/main.cpp
           sed -i 's/window.Create(L"smeta_master"/window.Create(L"\\u0421\\u043c\\u0435\\u0442\\u0430-\\u043c\\u0430\\u0441\\u0442\\u0435\\u0440"/' windows/runner/main.cpp
           grep -n "Size size\|window.Create" windows/runner/main.cpp
+          # Плагин local_auth_windows использует устаревший <experimental/coroutine> — разрешаем.
+          sed -i '/^project(/a add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)' windows/CMakeLists.txt
+          grep -n "SILENCE" windows/CMakeLists.txt
           sed -i 's/VALUE "ProductName", "smeta_master"/VALUE "ProductName", "Smeta-master"/; s/VALUE "FileDescription", "smeta_master"/VALUE "FileDescription", "Smeta-master"/' windows/runner/Runner.rc
 
       - name: Dependencies and code generation
