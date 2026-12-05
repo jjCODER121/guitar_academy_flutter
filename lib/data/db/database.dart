@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../core/utils/platform.dart';
 
 // Нужен сгенерированному коду (конвертеры textEnum).
 import '../../domain/enums.dart';
@@ -12,7 +15,13 @@ part 'database.g.dart';
 
 @DriftDatabase(tables: [Profiles, Categories, CatalogItems, Clients, Estimates, Rooms, EstimateLines])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'smeta_master_v2'));
+  AppDatabase([QueryExecutor? executor])
+      : super(executor ??
+            driftDatabase(
+              name: 'smeta_master_v2',
+              // На ПК — в AppData, а не в «Документах». На телефоне путь прежний.
+              native: isDesktop ? const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory) : null,
+            ));
 
   @override
   int get schemaVersion => 2;

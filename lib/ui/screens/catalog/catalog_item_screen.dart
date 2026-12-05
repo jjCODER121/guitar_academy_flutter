@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/platform.dart';
 import '../../../data/db/database.dart';
 import '../../../domain/enums.dart';
 import '../../../state/providers.dart';
@@ -158,8 +159,10 @@ class _CatalogItemScreenState extends ConsumerState<CatalogItemScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      OutlinedButton.icon(icon: const Icon(Icons.photo_camera_outlined), label: Text(s.camera), onPressed: () => _photoFrom(ImageSource.camera)),
-                      const SizedBox(height: 6),
+                      if (!isDesktop) ...[
+                        OutlinedButton.icon(icon: const Icon(Icons.photo_camera_outlined), label: Text(s.camera), onPressed: () => _photoFrom(ImageSource.camera)),
+                        const SizedBox(height: 6),
+                      ],
                       OutlinedButton.icon(icon: const Icon(Icons.photo_library_outlined), label: Text(s.gallery), onPressed: () => _photoFrom(ImageSource.gallery)),
                     ]),
                   ),

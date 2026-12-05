@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/utils/platform.dart';
+
 /// Хранилище картинок (логотип, фото деталей) в папке приложения.
 /// В БД пишется только имя файла — так бэкап переносится между телефонами.
 class MediaStore {
@@ -10,7 +12,7 @@ class MediaStore {
 
   Future<Directory> dir() async {
     if (_dir != null) return _dir!;
-    final docs = await getApplicationDocumentsDirectory();
+    final docs = isDesktop ? await getApplicationSupportDirectory() : await getApplicationDocumentsDirectory();
     final d = Directory(p.join(docs.path, 'media'));
     if (!await d.exists()) await d.create(recursive: true);
     return _dir = d;

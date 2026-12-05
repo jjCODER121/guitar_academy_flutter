@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/l10n/strings.dart';
+import '../../../core/utils/platform.dart';
 import '../../../services/ink_processing.dart';
 import '../../widgets/signature_pad.dart';
 import 'crop_screen.dart';
@@ -114,7 +115,10 @@ class _SignatureCaptureScreenState extends State<SignatureCaptureScreen> {
 
 /// Подпись или печать с фото: источник → подрезка рамкой → удаление фона и цвет.
 Future<Uint8List?> inkFromPhoto(BuildContext context, S s, {required bool stamp}) async {
-  final src = await showModalBottomSheet<ImageSource>(
+  // На ПК камеры нет — сразу выбор файла.
+  final src = isDesktop
+      ? ImageSource.gallery
+      : await showModalBottomSheet<ImageSource>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [

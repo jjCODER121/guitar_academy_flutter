@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and Windows
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
           flutter test
           cp -r build/samples /tmp/samples
 
-      - name: Build APK
+      - name: Build APK and Windows
         run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
@@ -78,3 +78,60 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -qm "APK ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" smeta-apk
+
+  windows:
+    # ПК-версия для Windows: тот же код, сборка после Android (релиз уже создан).
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Windows platform folder
+        shell: bash
+        run: |
+          flutter create --no-pub . --org tj.smeta --project-name smeta_master --platforms=windows
+          # Окно как у телефона по пропорциям и русский заголовок
+          sed -i 's/Win32Window::Size size(1280, 720);/Win32Window::Size size(560, 980);/' windows/runner/main.cpp
+          sed -i 's/window.Create(L"smeta_master"/window.Create(L"\\u0421\\u043c\\u0435\\u0442\\u0430-\\u043c\\u0430\\u0441\\u0442\\u0435\\u0440"/' windows/runner/main.cpp
+          grep -n "Size size\|window.Create" windows/runner/main.cpp
+          sed -i 's/VALUE "ProductName", "smeta_master"/VALUE "ProductName", "Smeta-master"/; s/VALUE "FileDescription", "smeta_master"/VALUE "FileDescription", "Smeta-master"/' windows/runner/Runner.rc
+
+      - name: Dependencies and code generation
+        shell: bash
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $src = "build/windows/x64/runner/Release"
+          Rename-Item "$src/smeta_master.exe" "Smeta-master.exe"
+          New-Item -ItemType Directory -Force -Path "dist/Smeta-master" | Out-Null
+          Copy-Item -Recurse "$src/*" "dist/Smeta-master/"
+          Compress-Archive -Path "dist/Smeta-master" -DestinationPath "smeta-master-windows.zip"
+          Get-Item smeta-master-windows.zip
+
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload smeta-master-latest smeta-master-windows.zip --clobber
+
+      - name: Add to branch smeta-apk
+        shell: bash
+        run: |
+          git clone --depth 1 -b smeta-apk "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" /tmp/apkrepo
+          cp smeta-master-windows.zip /tmp/apkrepo/
+          cd /tmp/apkrepo
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Windows ${GITHUB_SHA::7}" && git push -q origin smeta-apk
