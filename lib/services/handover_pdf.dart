@@ -89,7 +89,7 @@ class _Kit {
           title: kind.title(d.s),
           sub: '№ ${d.no(kind)} ${d.s.pdfFrom} ${formatDate(d.date)}',
           sub2: '${h('pdfToEstimate')} ${d.estimate.number} ${d.s.pdfFrom} ${formatDate(d.estimate.date)}',
-          titleSize: 17,
+          titleSize: kind == HDoc.materials ? 15 : 17,
         ),
         pw.SizedBox(height: 10),
         PdfBuilder.customerBlock(d.estimate, d.s, more: more),
@@ -144,8 +144,20 @@ class _Kit {
 
   String qty(int milli) => Qty.format(milli);
 
+  /// Таблица кусками: заголовок колонок — вместе с первой строкой,
+  /// строка итога — вместе с последней (не остаются одни на странице).
+  List<pw.Widget> chunked(Map<int, pw.TableColumnWidth> widths, pw.TableRow head, List<pw.TableRow> rows, [pw.TableRow? total]) {
+    pw.Widget tb(List<pw.TableRow> r) => pw.Table(columnWidths: widths, children: r);
+    if (rows.length <= 1) return [pw.Container(child: tb([head, ...rows, if (total != null) total]))];
+    return [
+      pw.Container(child: tb([head, rows.first])),
+      if (rows.length > 2) tb(rows.sublist(1, rows.length - 1)),
+      pw.Container(child: tb([rows.last, if (total != null) total])),
+    ];
+  }
+
   /// Таблица «По смете / Факт / Цена / Сумма».
-  pw.Widget factTable(List<HLine> rows, {required bool works, required String totalLabel, required int total}) {
+  List<pw.Widget> factTable(List<HLine> rows, {required bool works, required String totalLabel, required int total}) {
     final cols = [
       (d.s.colNo, pw.Alignment.centerLeft),
       (d.s.colName, pw.Alignment.centerLeft),
@@ -155,8 +167,8 @@ class _Kit {
       (h('colPrice'), r),
       (h('colSum'), r),
     ];
-    return pw.Table(
-      columnWidths: const {
+    return chunked(
+      const {
         0: pw.FixedColumnWidth(20),
         1: pw.FlexColumnWidth(),
         2: pw.FixedColumnWidth(32),
@@ -165,11 +177,9 @@ class _Kit {
         5: pw.FixedColumnWidth(50),
         6: pw.FixedColumnWidth(56),
       },
-      children: [
-        headRow(cols),
-        for (final x in rows) _factRow(x, works),
-        totalRow(7, totalLabel, Money.format(total)),
-      ],
+      headRow(cols),
+      [for (final x in rows) _factRow(x, works)],
+      totalRow(7, totalLabel, Money.format(total)),
     );
   }
 
@@ -245,13 +255,13 @@ class _Kit {
     if (works.isNotEmpty) {
       out
         ..add(section(h('pdfSec1')))
-        ..add(factTable(works, works: true, totalLabel: h('worksTotal'), total: t.work))
+        ..addAll(factTable(works, works: true, totalLabel: h('worksTotal'), total: t.work))
         ..add(pw.SizedBox(height: 10));
     }
     if (mats.isNotEmpty) {
       out
         ..add(section(works.isEmpty ? h('pdfSec2').replaceFirst('2.', '1.') : h('pdfSec2'), hint: h('pdfSec2Hint')))
-        ..add(factTable(mats, works: false, totalLabel: h('matTotal'), total: t.materials + t.extras))
+        ..addAll(factTable(mats, works: false, totalLabel: h('matTotal'), total: t.materials + t.extras))
         ..add(pw.SizedBox(height: 10));
     }
 
@@ -331,8 +341,8 @@ class _Kit {
     if (mats.isEmpty) {
       out.add(pw.Text(h('noMaterials'), style: const pw.TextStyle(fontSize: 9, color: grey)));
     } else {
-      out.add(pw.Table(
-        columnWidths: const {
+      out.addAll(chunked(
+        const {
           0: pw.FixedColumnWidth(20),
           1: pw.FlexColumnWidth(),
           2: pw.FixedColumnWidth(32),
@@ -341,8 +351,7 @@ class _Kit {
           5: pw.FixedColumnWidth(50),
           6: pw.FixedColumnWidth(56),
         },
-        children: [
-          headRow([
+        headRow([
             (s.colNo, pw.Alignment.centerLeft),
             (s.colName, pw.Alignment.centerLeft),
             (s.colUnit, ctr),
@@ -351,6 +360,7 @@ class _Kit {
             (h('colPrice'), r),
             (h('colSum'), r),
           ]),
+        [
           for (final x in mats)
             pw.TableRow(
               decoration: rowDeco(x.line.byCustomer),
@@ -368,8 +378,8 @@ class _Kit {
                     st: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: text), a: r),
               ],
             ),
-          totalRow(7, h('matTotal'), '${Money.format(total)} $cur'),
         ],
+        totalRow(7, h('matTotal'), '${Money.format(total)} $cur'),
       ));
     }
     pw.Widget list(String title, List<String> items) => pw.Container(
@@ -414,15 +424,15 @@ class _Kit {
     if (items.isEmpty) {
       out.add(pw.Text(h('noWarranty'), style: const pw.TextStyle(fontSize: 9, color: grey)));
     } else {
-      out.add(pw.Table(
-        columnWidths: const {
+      out.addAll(chunked(
+        const {
           0: pw.FixedColumnWidth(20),
           1: pw.FlexColumnWidth(),
           2: pw.FixedColumnWidth(80),
           3: pw.FixedColumnWidth(80),
         },
-        children: [
-          headRow([(s.colNo, pw.Alignment.centerLeft), (h('warItem'), pw.Alignment.centerLeft), (h('colWarranty'), ctr), (h('colUntil'), ctr)]),
+        headRow([(s.colNo, pw.Alignment.centerLeft), (h('warItem'), pw.Alignment.centerLeft), (h('colWarranty'), ctr), (h('colUntil'), ctr)]),
+        [
           for (final x in items)
             pw.TableRow(
               decoration: rowDeco(false),
@@ -501,7 +511,8 @@ class _Kit {
         ));
       }
       // Заголовок не остаётся внизу страницы один — идёт вместе с первым рядом.
-      out.add(pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      out.add(pw.Container(
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Container(
           margin: const pw.EdgeInsets.only(top: 6, bottom: 6),
           padding: const pw.EdgeInsets.only(bottom: 3),
@@ -515,7 +526,7 @@ class _Kit {
           ]),
         ),
         rows.first,
-      ]));
+      ])));
       out.addAll(rows.skip(1));
     }
     return out;
