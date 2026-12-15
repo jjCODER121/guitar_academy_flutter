@@ -148,11 +148,11 @@ class _Kit {
   /// строка итога — вместе с последней (не остаются одни на странице).
   List<pw.Widget> chunked(Map<int, pw.TableColumnWidth> widths, pw.TableRow head, List<pw.TableRow> rows, [pw.TableRow? total]) {
     pw.Widget tb(List<pw.TableRow> r) => pw.Table(columnWidths: widths, children: r);
-    if (rows.length <= 1) return [pw.Container(child: tb([head, ...rows, if (total != null) total]))];
+    if (rows.length <= 1) return [_Keep(tb([head, ...rows, if (total != null) total]))];
     return [
-      pw.Container(child: tb([head, rows.first])),
-      if (rows.length > 2) tb(rows.sublist(1, rows.length - 1)),
-      pw.Container(child: tb([rows.last, if (total != null) total])),
+      _Keep(tb([head, rows.first])),
+      for (final r in rows.sublist(1, rows.length - 1)) _Keep(tb([r])),
+      _Keep(tb([rows.last, if (total != null) total])),
     ];
   }
 
@@ -215,7 +215,7 @@ class _Kit {
   pw.Widget signatures({bool showCustomer = true}) {
     final p = d.profile;
     final e = d.estimate;
-    return pw.Padding(
+    return _Keep(pw.Padding(
       padding: const pw.EdgeInsets.only(top: 18),
       child: PdfBuilder.signaturesBlock(
         s: d.s,
@@ -229,7 +229,7 @@ class _Kit {
         customerSign: d.customerSign,
         signedAt: e.handoverSignedAt,
       ),
-    );
+    ));
   }
 
   pw.Widget kvRow(String l, String v, {bool bold = false, PdfColor? color}) => pw.Container(
@@ -315,8 +315,8 @@ class _Kit {
         kvRow(h('leftToPay'), '${Money.format(sum.remaining)} $cur', bold: true),
     ]);
 
-    out.add(pw.Container(
-      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+    out.add(_Keep(
+      pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         section(works.isEmpty || mats.isEmpty ? h('pdfSec3').replaceFirst('3.', '2.') : h('pdfSec3')),
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Expanded(child: left),
@@ -511,8 +511,8 @@ class _Kit {
         ));
       }
       // Заголовок не остаётся внизу страницы один — идёт вместе с первым рядом.
-      out.add(pw.Container(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      out.add(_Keep(
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Container(
           margin: const pw.EdgeInsets.only(top: 6, bottom: 6),
           padding: const pw.EdgeInsets.only(bottom: 3),
@@ -530,5 +530,22 @@ class _Kit {
       out.addAll(rows.skip(1));
     }
     return out;
+  }
+}
+
+/// Неразрывный блок: целиком на странице или целиком на следующей.
+class _Keep extends pw.SingleChildWidget {
+  _Keep(pw.Widget child) : super(child: child);
+
+  @override
+  bool get canSpan => false;
+
+  @override
+  bool get hasMoreWidgets => false;
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    paintChild(context);
   }
 }
