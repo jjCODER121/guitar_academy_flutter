@@ -11,6 +11,8 @@ import '../../../domain/enums.dart';
 import '../../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
+import '../../../core/l10n/handover_strings.dart';
+import '../../../state/handover.dart';
 import 'header_sheet.dart';
 import 'line_sheet.dart';
 
@@ -147,6 +149,10 @@ class EstimateScreen extends ConsumerWidget {
                 label: s.addLine,
                 onTap: () => context.push('/estimate/$id/add?room=$addRoomId${extrasTab ? '&extras=1' : ''}'),
               ),
+            if (lines.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _HandoverCard(estimate: e, s: s),
+            ],
           ]),
         ),
         // ---------- итог (всегда внизу)
@@ -393,6 +399,88 @@ class _LineCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «Работы закончены? → Объект сдан» или переход к начатой сдаче.
+class _HandoverCard extends ConsumerWidget {
+  final Estimate estimate;
+  final S s;
+  const _HandoverCard({required this.estimate, required this.s});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AppColors.of(context);
+    final id = estimate.id;
+    final started = estimate.handoverAt != null;
+    final signed = estimate.handoverSignedAt != null;
+    final sum = ref.watch(handoverSummaryProvider(id));
+    final cur = ref.watch(profileProvider).valueOrNull?.currencyShort ?? 'сом.';
+
+    Future<void> open() async {
+      await ref.read(handoverRepo).start(id);
+      if (context.mounted) await context.push('/estimate/$id/handover');
+    }
+
+    if (started) {
+      final status = signed
+          ? s.h('handoverSignedCard')
+          : (sum == null
+              ? ''
+              : (sum.fullyPaid ? s.h('fullyPaid') : '${s.h('remainingToPay')}: ${Money.format(sum.remaining)} $cur'));
+      return Material(
+        color: c.navy,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            child: Row(children: [
+              Icon(signed ? Icons.verified_outlined : Icons.assignment_turned_in_outlined, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${s.h('handoverOpen')} · ${formatDate(estimate.handoverAt!)}',
+                      style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700)),
+                  if (status.isNotEmpty) Text(status, style: TextStyle(color: c.onNavyMuted, fontSize: 13)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white),
+            ]),
+          ),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.navy, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.check, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.h('doneQ'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(s.h('doneHint'), style: TextStyle(color: c.onNavyMuted, fontSize: 12.5)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: c.orange, foregroundColor: c.onOrange, minimumSize: const Size(48, 52)),
+          onPressed: open,
+          icon: const Icon(Icons.home_work_outlined),
+          label: Text(s.h('handedOver'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        ),
+      ]),
     );
   }
 }

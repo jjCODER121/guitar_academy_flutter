@@ -13,7 +13,7 @@ export 'tables.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Profiles, Categories, CatalogItems, Clients, Estimates, Rooms, EstimateLines])
+@DriftDatabase(tables: [Profiles, Categories, CatalogItems, Clients, Estimates, Rooms, EstimateLines, Payments, PhotoGroups, Photos])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ??
@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -50,6 +50,21 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(estimates, estimates.signedAt);
             await m.addColumn(estimates, estimates.locked);
           }
+          if (from < 3) {
+            // v3: сдача объекта — факт, оплаты, материалы, гарантия, фото.
+            await m.addColumn(estimates, estimates.handoverAt);
+            await m.addColumn(estimates, estimates.handoverSignFile);
+            await m.addColumn(estimates, estimates.handoverSignedAt);
+            await m.addColumn(estimates, estimates.leftoversJson);
+            await m.addColumn(estimates, estimates.docsHandedJson);
+            await m.addColumn(estimateLines, estimateLines.factQtyMilli);
+            await m.addColumn(estimateLines, estimateLines.overEstimate);
+            await m.addColumn(estimateLines, estimateLines.byCustomer);
+            await m.addColumn(estimateLines, estimateLines.warrantyMonths);
+            await m.createTable(payments);
+            await m.createTable(photoGroups);
+            await m.createTable(photos);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -59,5 +74,5 @@ class AppDatabase extends _$AppDatabase {
 
   /// Таблицы в порядке, безопасном для вставки (родители раньше детей).
   List<TableInfo<Table, dynamic>> get tablesInInsertOrder =>
-      [profiles, categories, catalogItems, clients, estimates, rooms, estimateLines];
+      [profiles, categories, catalogItems, clients, estimates, rooms, estimateLines, payments, photoGroups, photos];
 }

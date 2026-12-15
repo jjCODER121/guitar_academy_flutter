@@ -9,6 +9,9 @@ import 'ui/screens/clients/client_screen.dart';
 import 'ui/screens/clients/clients_screen.dart';
 import 'ui/screens/estimates/estimate_screen.dart';
 import 'ui/screens/estimates/estimates_screen.dart';
+import 'ui/screens/handover/handover_docs_screen.dart';
+import 'ui/screens/handover/handover_screen.dart';
+import 'ui/screens/handover/photo_group_screen.dart';
 import 'ui/screens/home_shell.dart';
 import 'ui/screens/preview/preview_screen.dart';
 import 'ui/screens/profile/profile_screen.dart';
@@ -45,7 +48,21 @@ final appRouter = GoRouter(
             estimateId: _id(s),
             roomId: int.parse(s.uri.queryParameters['room']!),
             onlyExtras: s.uri.queryParameters['extras'] == '1',
+            over: s.uri.queryParameters['over'] == '1',
           ),
+        ),
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: 'handover',
+          builder: (c, s) => HandoverScreen(estimateId: _id(s)),
+          routes: [
+            GoRoute(parentNavigatorKey: rootKey, path: 'docs', builder: (c, s) => HandoverDocsScreen(estimateId: _id(s))),
+            GoRoute(
+              parentNavigatorKey: rootKey,
+              path: 'group/:gid',
+              builder: (c, s) => PhotoGroupScreen(estimateId: _id(s), groupId: int.parse(s.pathParameters['gid']!)),
+            ),
+          ],
         ),
         GoRoute(parentNavigatorKey: rootKey, path: 'totals', builder: (c, s) => TotalsScreen(estimateId: _id(s))),
         GoRoute(

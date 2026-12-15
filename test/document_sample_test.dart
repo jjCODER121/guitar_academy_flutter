@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' show Value;
@@ -10,6 +11,10 @@ import 'package:smeta_master/domain/conditions.dart';
 import 'package:smeta_master/domain/enums.dart';
 import 'package:smeta_master/services/document_data.dart';
 import 'package:smeta_master/services/excel_export.dart';
+import 'package:smeta_master/domain/handover.dart';
+import 'package:smeta_master/services/handover_data.dart';
+import 'package:smeta_master/services/handover_pdf.dart';
+import 'package:image/image.dart' as img;
 import 'package:smeta_master/services/pdf_builder.dart';
 
 /// Собирает смету № 24 из образца и сохраняет PDF и Excel обоих видов
@@ -68,6 +73,8 @@ void main() {
         customerSignFile: null,
         signedAt: null,
         locked: false,
+        leftoversJson: '',
+        docsHandedJson: '',
         updatedAt: DateTime(2026, 11, 30),
       );
 
@@ -94,6 +101,8 @@ void main() {
         servicePrice: s(service),
         isTaxi: taxi,
         sort: id,
+        overEstimate: false,
+        byCustomer: false,
       );
 
   final lines = [
@@ -264,5 +273,66 @@ void main() {
         s: S.forCode('ru'));
     expect(d.conditions, isEmpty);
     File('build/samples/no_conditions.pdf').writeAsBytesSync(await PdfBuilder.build(d));
+  });
+
+  test('сдача объекта: факт, сверх сметы, оплаты; акт, ведомость, гарантия, фото', () async {
+    final logo = await File('test/fixtures/logo.png').readAsBytes();
+    final sign = await File('test/fixtures/sign.png').readAsBytes();
+    final e = est(DocKind.full).copyWith(
+      clientName: 'Рахимов А.',
+      handoverAt: Value(DateTime(2026, 12, 15)),
+      leftoversJson: encodeLeftovers(['Труба ППР — 0,8 м', 'Муфта Ø20 — 4 шт']),
+      docsHandedJson: encodeDocs(const [HandedDoc('Паспорт и гарантия Thermex', true), HandedDoc('Чеки', false)]),
+    );
+    // Труба: по смете 14 м, по факту 16 м (+2 × 25 = +50). Перенос точки воды — сверх сметы, 80.
+    final all = [
+      for (final x in lines) x.name.startsWith('Труба ППР') ? x.copyWith(factQtyMilli: Value(q(16))) : x,
+      l(1, 'Перенос точки воды', 'по просьбе заказчика', 'точка', 1, 0, 80, kind: ItemKind.work).copyWith(overEstimate: true),
+      l(1, 'Унитаз-компакт', 'Cersanit', 'шт', 1, 900, 150).copyWith(byCustomer: true),
+    ];
+    final pays = [
+      Payment(id: 1, estimateId: 1, amount: s(2595), date: DateTime(2026, 12, 1), method: 'cash', note: 'Аванс'),
+      Payment(id: 2, estimateId: 1, amount: s(2875), date: DateTime(2026, 12, 15), method: 'transfer', note: ''),
+    ];
+    final sum = HandoverSummary.of(e, all, pays);
+    expect(sum.estimate.total, s(5190 + 900 + 150));
+    // унитаз купил заказчик — в акт входит только установка
+    expect(sum.fact.total, s(5190 + 150 + 50 + 80));
+    expect(sum.overSum, s(80));
+    expect(sum.remaining, 0);
+    expect(sum.fullyPaid, isTrue);
+
+    // Фото: две группы с синтетическими картинками.
+    Uint8List photo(int r, int g, int b) =>
+        Uint8List.fromList(img.encodeJpg(img.Image(width: 400, height: 300)..clear(img.ColorRgb8(r, g, b))));
+    final groups = [
+      HPhotoGroup(const PhotoGroup(id: 1, estimateId: 1, title: 'Ванная — замена разводки', grid: 2, sort: 0),
+          [photo(120, 130, 150), photo(80, 110, 160), photo(90, 140, 120)]),
+      HPhotoGroup(const PhotoGroup(id: 2, estimateId: 1, title: 'Трубы до закрытия стены', grid: 4, sort: 1),
+          [for (var i = 0; i < 4; i++) photo(60 + i * 30, 100, 140)]),
+      HPhotoGroup(const PhotoGroup(id: 3, estimateId: 1, title: 'Кухня — готовая работа', grid: 1, sort: 2), [photo(70, 120, 90)]),
+    ];
+    final d = HandoverData(
+      profile: profile,
+      estimate: e.copyWith(handoverSignedAt: Value(DateTime(2026, 12, 15, 17, 20))),
+      s: S.forCode('ru'),
+      lines: HandoverData.ordered(rooms, all),
+      payments: pays,
+      sum: sum,
+      photos: groups,
+      logo: logo,
+      customerSign: sign,
+    );
+    expect(d.works.any((x) => x.line.overEstimate), isTrue);
+    expect(d.materials.firstWhere((x) => x.line.name.startsWith('Труба')).amounts.parts, s(160));
+    expect(d.no(HDoc.act), '24-А');
+    expect(warrantyUntil(DateTime(2026, 12, 15), 12), DateTime(2027, 12, 15));
+    expect(warrantyUntil(DateTime(2026, 1, 31), 1), DateTime(2026, 2, 28));
+    final out = Directory('build/samples')..createSync(recursive: true);
+    for (final k in HDoc.values) {
+      File('${out.path}/handover_${k.name}.pdf').writeAsBytesSync(await HandoverPdf.build(d, [k]));
+    }
+    File('${out.path}/handover_all.pdf').writeAsBytesSync(await HandoverPdf.build(d, HDoc.values));
+    expect(d.fileBase(HDoc.act), 'Акт_24-А_Рахимов_А._15-12-2026');
   });
 }

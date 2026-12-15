@@ -4,7 +4,9 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../core/l10n/strings.dart';
 import '../core/utils/money.dart';
+import '../data/db/database.dart';
 import '../domain/enums.dart';
 import 'document_data.dart';
 
@@ -22,7 +24,7 @@ class PdfBuilder {
 
   static pw.ThemeData? _theme;
 
-  static Future<pw.ThemeData> _loadTheme() async {
+  static Future<pw.ThemeData> loadTheme() async {
     if (_theme != null) return _theme!;
     Future<pw.Font> f(String w) async => pw.Font.ttf(await rootBundle.load('assets/fonts/Inter_$w.ttf'));
     _theme = pw.ThemeData.withFont(base: await f('400Regular'), bold: await f('700Bold'));
@@ -33,7 +35,7 @@ class PdfBuilder {
 
   /// Сборка PDF с отчётом о разбивке по страницам (для тестов).
   static Future<PdfReport> buildWithReport(DocumentData d) async {
-    final theme = await _loadTheme();
+    final theme = await loadTheme();
     final semi = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter_600SemiBold.ttf'));
     final extra = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter_800ExtraBold.ttf'));
     final doc = pw.Document(title: '${d.s.pdfTitle(d.kind)} № ${d.estimate.number}', author: d.profile.company);
@@ -98,9 +100,27 @@ class PdfBuilder {
   }
 
   // ---------------------------------------------------------------- шапка
-  static pw.Widget _header(DocumentData d, pw.ImageProvider? logo, pw.Font extra) {
-    final p = d.profile;
-    final s = d.s;
+  static pw.Widget _header(DocumentData d, pw.ImageProvider? logo, pw.Font extra) => headerBlock(
+        p: d.profile,
+        s: d.s,
+        logo: logo,
+        extra: extra,
+        title: d.s.pdfTitle(d.kind),
+        sub: '№ ${d.estimate.number} ${d.s.pdfFrom} ${formatDate(d.estimate.date)}',
+        titleSize: d.full ? 22 : 17,
+      );
+
+  /// Шапка документа: логотип, компания, контакты; справа — название и номер.
+  static pw.Widget headerBlock({
+    required Profile p,
+    required S s,
+    required pw.ImageProvider? logo,
+    required pw.Font extra,
+    required String title,
+    required String sub,
+    double titleSize = 22,
+    String? sub2,
+  }) {
     final contacts = [
       if (p.phone.isNotEmpty) '${s.tel}: ${p.phone}',
       if (p.messenger.isNotEmpty) 'Telegram: ${p.messenger}',
@@ -134,19 +154,20 @@ class PdfBuilder {
         ),
         pw.SizedBox(width: 10),
         pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Text(s.pdfTitle(d.kind), style: pw.TextStyle(font: extra, fontSize: d.full ? 22 : 17, color: navy)),
+          pw.Text(title, style: pw.TextStyle(font: extra, fontSize: titleSize, color: navy)),
           pw.SizedBox(height: 4),
-          pw.Text('№ ${d.estimate.number} ${s.pdfFrom} ${formatDate(d.estimate.date)}',
-              style: const pw.TextStyle(fontSize: 10, color: grey)),
+          pw.Text(sub, style: const pw.TextStyle(fontSize: 10, color: grey)),
+          if (sub2 != null) pw.Text(sub2, style: const pw.TextStyle(fontSize: 8.5, color: grey)),
         ]),
       ]),
     );
   }
 
   // ---------------------------------------------------------------- заказчик
-  static pw.Widget _customer(DocumentData d) {
-    final e = d.estimate;
-    final s = d.s;
+  static pw.Widget _customer(DocumentData d) => customerBlock(d.estimate, d.s);
+
+  /// Блок заказчика; [more] — дополнительные пары «ключ: значение» (по две в строке).
+  static pw.Widget customerBlock(Estimate e, S s, {List<(String, String)> more = const []}) {
     const blank = '______________________';
     pw.Widget kv(String k, String v) => pw.RichText(
           text: pw.TextSpan(children: [
@@ -161,6 +182,13 @@ class PdfBuilder {
         pw.Row(children: [pw.Expanded(child: kv(s.customer, e.clientName)), pw.Expanded(child: kv(s.clientPhone, e.clientPhone))]),
         pw.SizedBox(height: 5),
         pw.Row(children: [pw.Expanded(child: kv(s.object, e.objectName)), pw.Expanded(child: kv(s.address, e.address))]),
+        for (var i = 0; i < more.length; i += 2) ...[
+          pw.SizedBox(height: 5),
+          pw.Row(children: [
+            pw.Expanded(child: kv(more[i].$1, more[i].$2)),
+            pw.Expanded(child: i + 1 < more.length ? kv(more[i + 1].$1, more[i + 1].$2) : pw.SizedBox()),
+          ]),
+        ],
       ]),
     );
   }
@@ -268,13 +296,38 @@ class PdfBuilder {
   /// от подписи мастера. Блок целиком на одной странице.
   static pw.Widget _signatures(DocumentData d) {
     if (d.signMode == 'none') return pw.SizedBox();
-    final s = d.s;
+    final p = d.profile;
+    return signaturesBlock(
+      s: d.s,
+      mode: d.signMode,
+      masterName: p.masterName.isNotEmpty ? p.masterName : p.company,
+      masterSign: d.signMode == 'mine' ? d.masterSign : null,
+      stamp: d.showStamp ? d.stamp : null,
+      showCustomer: d.showCustomer,
+      customerName: d.estimate.clientName,
+      customerSign: d.customerSign,
+      signedAt: d.signedAt,
+    );
+  }
+
+  /// Подписи «Мастер» и «Заказчик» (общие для сметы и документов сдачи).
+  static pw.Widget signaturesBlock({
+    required S s,
+    required String mode,
+    required String masterName,
+    Uint8List? masterSign,
+    Uint8List? stamp,
+    bool showCustomer = true,
+    required String customerName,
+    Uint8List? customerSign,
+    DateTime? signedAt,
+  }) {
     const signH = 42.0; // ≈ 15 мм
     const stampH = 68.0; // ≈ 24 мм
-    final stamp = d.showStamp && d.stamp != null ? pw.MemoryImage(d.stamp!) : null;
+    final stampImg = stamp != null ? pw.MemoryImage(stamp) : null;
     // Высота поля над линией — под подпись (15 мм). Печать, как на бумаге,
     // заходит на линию и выступает вверх в пустой отступ над блоком — текст не задевает.
-    final areaH = d.signMode == 'lines' && d.customerSign == null ? 26.0 : signH + 4;
+    final areaH = masterSign == null && customerSign == null ? 26.0 : signH + 4;
     const label = pw.TextStyle(fontSize: 8.5, color: text);
     const hint = pw.TextStyle(fontSize: 7, color: grey);
 
@@ -330,16 +383,14 @@ class PdfBuilder {
           ),
         );
 
-    final p = d.profile;
     return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      column(s.master, p.masterName.isNotEmpty ? p.masterName : p.company, d.signMode == 'mine' ? d.masterSign : null,
-          stampImg: stamp),
-      if (d.showCustomer)
+      column(s.master, masterName, mode == 'mine' ? masterSign : null, stampImg: stampImg),
+      if (showCustomer)
         column(
           s.customer,
-          d.estimate.clientName,
-          d.customerSign,
-          note: d.customerSign != null && d.signedAt != null ? '${s.signedLabel} ${formatDateTime(d.signedAt!)}' : null,
+          customerName,
+          customerSign,
+          note: customerSign != null && signedAt != null ? '${s.signedLabel} ${formatDateTime(signedAt)}' : null,
         )
       else
         pw.Expanded(child: pw.SizedBox()),

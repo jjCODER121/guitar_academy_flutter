@@ -116,6 +116,20 @@ class Estimates extends Table {
 
   /// Подписана заказчиком — изменения только через новую версию.
   BoolColumn get locked => boolean().withDefault(const Constant(false))();
+
+  // ---- v3: сдача объекта
+  /// Когда мастер нажал «Объект сдан» (дата акта). null — сдача не начата.
+  DateTimeColumn get handoverAt => dateTime().nullable()();
+
+  /// Подпись заказчика под актом, ведомостью и гарантийным талоном.
+  TextColumn get handoverSignFile => text().nullable()();
+  DateTimeColumn get handoverSignedAt => dateTime().nullable()();
+
+  /// Остатки, переданные заказчику: JSON-список строк.
+  TextColumn get leftoversJson => text().withDefault(const Constant(''))();
+
+  /// Переданные документы: JSON [{t, on}].
+  TextColumn get docsHandedJson => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -144,5 +158,47 @@ class EstimateLines extends Table {
   IntColumn get partPrice => integer().withDefault(const Constant(0))();
   IntColumn get servicePrice => integer().withDefault(const Constant(0))();
   BoolColumn get isTaxi => boolean().withDefault(const Constant(false))();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+
+  // ---- v3: сдача объекта
+  /// Фактическое количество. null — как в смете.
+  IntColumn get factQtyMilli => integer().nullable()();
+
+  /// Работа/деталь сверх сметы: в смете не показывается, только в акте.
+  BoolColumn get overEstimate => boolean().withDefault(const Constant(false))();
+
+  /// Материал закупил заказчик — в сумму акта не входит.
+  BoolColumn get byCustomer => boolean().withDefault(const Constant(false))();
+
+  /// Гарантия по строке, мес. null — из профиля.
+  IntColumn get warrantyMonths => integer().nullable()();
+}
+
+/// Оплата от заказчика (аванс, частичная, окончательная).
+@DataClassName('Payment')
+class Payments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get estimateId => integer().references(Estimates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()(); // дирамы
+  DateTimeColumn get date => dateTime()();
+  TextColumn get method => text().withDefault(const Constant('cash'))(); // cash | transfer | card
+  TextColumn get note => text().withDefault(const Constant(''))();
+}
+
+/// Группа фото фотоотчёта: заголовок над фото и сетка (1–4 в ряд).
+@DataClassName('PhotoGroup')
+class PhotoGroups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get estimateId => integer().references(Estimates, #id, onDelete: KeyAction.cascade)();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  IntColumn get grid => integer().withDefault(const Constant(2))();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+}
+
+@DataClassName('Photo')
+class Photos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId => integer().references(PhotoGroups, #id, onDelete: KeyAction.cascade)();
+  TextColumn get file => text()();
   IntColumn get sort => integer().withDefault(const Constant(0))();
 }

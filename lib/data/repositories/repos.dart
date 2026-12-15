@@ -131,7 +131,7 @@ class EstimatesRepo {
   Stream<List<EstimateSummary>> watchSummaries() {
     final q = db.select(db.estimates)..orderBy([(e) => OrderingTerm.desc(e.updatedAt)]);
     return q.watch().asyncMap((list) async {
-      final lines = await db.select(db.estimateLines).get();
+      final lines = (await db.select(db.estimateLines).get()).where((l) => !l.overEstimate);
       final rooms = await db.select(db.rooms).get();
       final byEst = <int, List<EstimateLine>>{};
       for (final l in lines) {
@@ -166,12 +166,13 @@ class EstimatesRepo {
         ..orderBy([(r) => OrderingTerm.asc(r.sort), (r) => OrderingTerm.asc(r.id)]))
       .get();
 
+  /// Строки сметы (без работ «сверх сметы» — они только в акте).
   Stream<List<EstimateLine>> watchLines(int id) => (db.select(db.estimateLines)
-        ..where((l) => l.estimateId.equals(id))
+        ..where((l) => l.estimateId.equals(id) & l.overEstimate.equals(false))
         ..orderBy([(l) => OrderingTerm.asc(l.sort), (l) => OrderingTerm.asc(l.id)]))
       .watch();
   Future<List<EstimateLine>> getLines(int id) => (db.select(db.estimateLines)
-        ..where((l) => l.estimateId.equals(id))
+        ..where((l) => l.estimateId.equals(id) & l.overEstimate.equals(false))
         ..orderBy([(l) => OrderingTerm.asc(l.sort), (l) => OrderingTerm.asc(l.id)]))
       .get();
 
@@ -206,6 +207,12 @@ class EstimatesRepo {
               customerSignFile: const Value(null),
               signedAt: const Value(null),
               locked: const Value(false),
+              // Сдача объекта в новой версии начинается заново.
+              handoverAt: const Value(null),
+              handoverSignFile: const Value(null),
+              handoverSignedAt: const Value(null),
+              leftoversJson: const Value(''),
+              docsHandedJson: const Value(''),
             ));
         final map = <int, int>{};
         for (final r in await getRooms(id)) {
@@ -218,6 +225,8 @@ class EstimatesRepo {
                 id: const Value.absent(),
                 estimateId: Value(newId),
                 roomId: Value(map[l.roomId]!),
+                factQtyMilli: const Value(null),
+                byCustomer: const Value(false),
               ));
         }
         return newId;
@@ -272,6 +281,7 @@ class EstimatesRepo {
     required int qtyMilli,
     required int partPrice,
     required int servicePrice,
+    bool overEstimate = false,
   }) =>
       db.transaction(() async {
         // У доп. расходов цены услуги нет.
@@ -289,6 +299,7 @@ class EstimatesRepo {
               servicePrice: Value(servicePrice),
               isTaxi: Value(item.isTaxi),
               sort: Value(await _nextSort(estimateId)),
+              overEstimate: Value(overEstimate),
             ));
         final priceChanged = partPrice != item.partPrice || servicePrice != item.servicePrice;
         await (db.update(db.catalogItems)..where((i) => i.id.equals(item.id))).write(CatalogItemsCompanion(

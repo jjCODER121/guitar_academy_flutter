@@ -22,7 +22,10 @@ class AddLineScreen extends ConsumerStatefulWidget {
 
   /// true — открыт из раздела «Доп. расходы»: только такси, доставка, расходники.
   final bool onlyExtras;
-  const AddLineScreen({super.key, required this.estimateId, required this.roomId, this.onlyExtras = false});
+
+  /// true — работа сверх сметы (при сдаче объекта): попадает только в акт.
+  final bool over;
+  const AddLineScreen({super.key, required this.estimateId, required this.roomId, this.onlyExtras = false, this.over = false});
 
   @override
   ConsumerState<AddLineScreen> createState() => _AddLineScreenState();
@@ -71,6 +74,7 @@ class _AddLineScreenState extends ConsumerState<AddLineScreen> {
           qtyMilli: _qty,
           partPrice: _partV,
           servicePrice: _serviceV,
+          overEstimate: widget.over,
         );
     if (mounted) context.pop();
   }
