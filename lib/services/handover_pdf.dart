@@ -156,7 +156,6 @@ class _Kit {
       (h('colSum'), r),
     ];
     return pw.Table(
-      headerCount: 1,
       columnWidths: const {
         0: pw.FixedColumnWidth(20),
         1: pw.FlexColumnWidth(),
@@ -333,7 +332,6 @@ class _Kit {
       out.add(pw.Text(h('noMaterials'), style: const pw.TextStyle(fontSize: 9, color: grey)));
     } else {
       out.add(pw.Table(
-        headerCount: 1,
         columnWidths: const {
           0: pw.FixedColumnWidth(20),
           1: pw.FlexColumnWidth(),
@@ -417,7 +415,6 @@ class _Kit {
       out.add(pw.Text(h('noWarranty'), style: const pw.TextStyle(fontSize: 9, color: grey)));
     } else {
       out.add(pw.Table(
-        headerCount: 1,
         columnWidths: const {
           0: pw.FixedColumnWidth(20),
           1: pw.FlexColumnWidth(),
